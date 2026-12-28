@@ -51,7 +51,7 @@ function Checkout() {
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading…</p>;
 
   const { vendor, places, addresses } = data;
-  const method = chosen ?? (vendor.allow_upi ? "UPI" : "CASH");
+  const method = chosen ?? (vendor.razorpay_mode ? "RAZORPAY" : vendor.allow_upi ? "UPI" : "CASH");
   const subtotal = cartTotal(cart);
   const short = vendor.min_order_paise - subtotal;
 
@@ -132,6 +132,8 @@ function Checkout() {
 
       <Card className="grid gap-2">
         <H2>Pay with</H2>
+        {vendor.razorpay_mode && <Check type="radio" name="pay" label="UPI, card or netbanking with Razorpay" checked={method === "RAZORPAY"} onChange={() => setChosen("RAZORPAY")} />}
+        {vendor.razorpay_mode === "test" && method === "RAZORPAY" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-medium">Test mode: no real money moves, so this is only for trying the site.</p>}
         {vendor.allow_upi && <Check type="radio" name="pay" label="UPI, straight to the restaurant" checked={method === "UPI"} onChange={() => setChosen("UPI")} />}
         {vendor.allow_cash && <Check type="radio" name="pay" label="Cash when it arrives" checked={method === "CASH"} onChange={() => setChosen("CASH")} />}
         <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
@@ -142,7 +144,7 @@ function Checkout() {
         {short > 0 && <p className="font-semibold">Add {rupees(short)} more to reach the minimum order.</p>}
         <Problem>{order.error}</Problem>
         <Button disabled={order.busy || short > 0 || !profile?.phone} onClick={submit}>
-          {order.busy ? "Placing order…" : method === "UPI" ? "Continue to payment" : "Place order"}
+          {order.busy ? "Placing order…" : method === "CASH" ? "Place order" : "Continue to payment"}
         </Button>
       </Card>
     </>

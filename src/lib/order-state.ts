@@ -19,6 +19,7 @@ export function paymentText(o: Order): string {
   if (o.refund_status === "DUE") return "Refund due";
   if (o.refund_status === "DONE") return `Refunded, ref ${o.refund_ref}`;
   if (o.payment_method === "CASH") return o.payment_status === "CONFIRMED" ? "Cash paid" : "Cash on delivery";
+  if (o.payment_method === "RAZORPAY") return o.payment_status === "CONFIRMED" ? "Paid with Razorpay" : "Razorpay, not paid";
   return { UNPAID: "UPI not paid", CLAIMED: "UPI, being checked", CONFIRMED: "Paid by UPI", NOT_RECEIVED: "UPI not received" }[o.payment_status];
 }
 

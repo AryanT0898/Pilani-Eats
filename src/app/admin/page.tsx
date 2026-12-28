@@ -133,7 +133,7 @@ function Totals() {
         {data?.map((r) => (
           <li key={r.vendor_id} className="py-2.5">
             <p className="font-semibold">{r.vendor_name}: {r.delivered} delivered</p>
-            <p>UPI {rupees(r.upi_paise)} · Cash {rupees(r.cash_paise)}{r.refunds_due > 0 && ` · ${r.refunds_due} refund due (all days)`}</p>
+            <p>Online {rupees(r.upi_paise)} · Cash {rupees(r.cash_paise)}{r.refunds_due > 0 && ` · ${r.refunds_due} refund due (all days)`}</p>
           </li>
         ))}
       </ul>

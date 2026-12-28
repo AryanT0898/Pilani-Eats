@@ -148,6 +148,7 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
       {o.status === "PLACED" && (
         <>
           {upi && <p className="rounded-xl bg-lilac px-3 py-2">Open your UPI app and look for <strong>{rupees(o.total_paise)}</strong> with reference <strong className="break-all">{o.upi_ref}</strong>. Accept only if the money is there.</p>}
+          {o.payment_method === "RAZORPAY" && <p className="rounded-xl bg-lilac px-3 py-2 font-medium">Razorpay has confirmed this payment. Nothing to check.</p>}
           <div className="flex flex-wrap gap-2">
             <Button look="good" disabled={busy || left === 0} onClick={() => to("ACCEPTED", { p_paid: upi || null })}>{upi ? "Money received, accept" : "Accept"}</Button>
             {upi && <Button look="plain" disabled={busy} onClick={() => confirm("Reject because the money didn't arrive? No refund will be recorded.") && to("REJECTED", { p_reason: "Payment not received", p_paid: false })}>Money not received</Button>}
@@ -299,7 +300,7 @@ function MoneyTab({ vendorId, refunds, reload }: { vendorId: string; refunds: Or
     <>
       <Card className="grid gap-3">
         <H2>Refunds due</H2>
-        {refunds.length === 0 && <p>None. Orders you cancel after a UPI payment show up here.</p>}
+        {refunds.length === 0 && <p>None. Orders you cancel after an online payment show up here.</p>}
         {refunds.map((o) => <RefundRow key={o.id} o={o} reload={reload} />)}
       </Card>
       <Card className="grid gap-3">
@@ -321,7 +322,8 @@ function RefundRow({ o, reload }: { o: Order; reload: () => void }) {
   return (
     <form className="grid gap-2 rounded-2xl bg-ivory p-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await rpc("mark_refunded", { p_order: o.id, p_ref: ref }); reload(); }); }}>
       <p className="font-semibold">{o.order_code} · {rupees(o.total_paise)} to {o.customer_name}, {o.customer_phone}</p>
-      <p className="text-sm">{o.payment_status === "CLAIMED" ? `First check that ref ${o.upi_ref} reached you.` : `You confirmed this payment, ref ${o.upi_ref}.`} {o.end_reason}</p>
+      {o.razorpay_payment_id && <Button className="justify-self-start" disabled={busy} onClick={() => confirm(`Send ${rupees(o.total_paise)} back to ${o.customer_name} through Razorpay?`) && run(async () => { await rpc("razorpay_refund", { p_order: o.id }); reload(); })}>Refund with Razorpay</Button>}
+      <p className="text-sm">{o.razorpay_payment_id ? `Paid with Razorpay, ${o.razorpay_payment_id}. Only fill this in if you already refunded it in Razorpay.` : o.payment_status === "CLAIMED" ? `First check that ref ${o.upi_ref} reached you.` : `You confirmed this payment, ref ${o.upi_ref}.`} {o.end_reason}</p>
       <Field label="Refund reference number" value={ref} onChange={(e) => setRef(e.target.value)} minLength={4} maxLength={40} required />
       <Problem>{error}</Problem>
       <Button type="submit" look="good" className="justify-self-start" disabled={busy}>I sent the refund</Button>
@@ -368,8 +370,39 @@ function SettingsTab({ vendor: v, reload }: { vendor: Vendor; reload: () => void
           <Button type="submit" className="justify-self-start" disabled={busy}>{busy ? "Saving…" : saved ? "Saved ✓" : "Save details"}</Button>
         </form>
       </Card>
+      <RazorpaySettings vendor={v} reload={reload} />
       <PaymentSettings vendorId={v.id} />
     </>
+  );
+}
+
+/** The secret goes straight into the database's encrypted store. Nobody can read it back, including the shop. */
+function RazorpaySettings({ vendor: v, reload }: { vendor: Vendor; reload: () => void }) {
+  const [keyId, setKeyId] = useState("");
+  const [secret, setSecret] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <Card>
+      <form className="grid gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await rpc("save_razorpay", { p_vendor: v.id, p_key_id: keyId, p_secret: secret });
+          setKeyId("");
+          setSecret("");
+          reload();
+        });
+      }}>
+        <H2>Razorpay</H2>
+        <p>{v.razorpay_mode ? `On, in ${v.razorpay_mode} mode. Paid orders arrive already confirmed.` : "Off. Turn it on so paid orders arrive already confirmed."}</p>
+        <Field label="Key ID" value={keyId} onChange={(e) => setKeyId(e.target.value)} placeholder="rzp_test_…" autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+        <Field label="Key Secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" required hint="Stored encrypted. It is never shown again, not even here." />
+        <Problem>{error}</Problem>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{busy ? "Checking with Razorpay…" : v.razorpay_mode ? "Replace keys" : "Turn on Razorpay"}</Button>
+          {v.razorpay_mode && <Button look="plain" disabled={busy} onClick={() => run(async () => { await rpc("turn_off_razorpay", { p_vendor: v.id }); reload(); })}>Turn off</Button>}
+        </div>
+      </form>
+    </Card>
   );
 }
 

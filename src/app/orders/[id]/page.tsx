@@ -2,12 +2,13 @@
 
 import { useParams } from "next/navigation";
 import QRCode from "qrcode";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HelpForm } from "@/components/HelpForm";
 import { TrackMap } from "@/components/TrackMap";
 import { btn, Button, Card, Field, H2, Only, Page, Problem, VegMark } from "@/components/ui";
 import { useAction, useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
+import { checkPayment, openRazorpay } from "@/lib/razorpay";
 import { clock, journey, paymentText, statusText } from "@/lib/order-state";
 import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
@@ -56,7 +57,7 @@ function OrderView() {
           </ol>
         )}
         {o.status === "PLACED" && o.accept_by && <Countdown to={o.accept_by} text="The restaurant has this long to accept" />}
-        {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. The restaurant sends it back to your UPI after checking your payment. If it doesn&apos;t arrive, use the help form below.</p>}
+        {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. {o.payment_method === "RAZORPAY" ? "The restaurant sends it back through Razorpay." : "The restaurant sends it back to your UPI after checking your payment."} If it doesn&apos;t arrive, use the help form below.</p>}
         {o.refund_status === "DONE" && <p className="font-semibold">Refund sent. Reference {o.refund_ref}</p>}
         {(o.status === "AWAITING_PAYMENT" || o.status === "PLACED") && (
           <Button look="plain" className="justify-self-start" disabled={cancel.busy}
@@ -65,7 +66,7 @@ function OrderView() {
         <Problem>{cancel.error}</Problem>
       </Card>
 
-      {o.status === "AWAITING_PAYMENT" && <PayByUpi o={o} onDone={reload} />}
+      {o.status === "AWAITING_PAYMENT" && (o.payment_method === "RAZORPAY" ? <PayByRazorpay o={o} onDone={reload} /> : <PayByUpi o={o} onDone={reload} />)}
       {["EXPIRED", "CANCELLED"].includes(o.status) && o.payment_method === "UPI" && o.payment_status === "UNPAID" && (
         <Card className="grid gap-3"><p className="font-semibold">Did you pay already? Enter the reference so the restaurant can refund you.</p><RefForm id={o.id} onDone={reload} /></Card>
       )}
@@ -109,6 +110,35 @@ function OrderView() {
 function Countdown({ to, text }: { to: string; text: string }) {
   const left = Math.max(0, Math.ceil((Date.parse(to) - useNow()) / 1000));
   return <p>{text}: <strong className="tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</strong></p>;
+}
+
+function PayByRazorpay({ o, onDone }: { o: Order; onDone: () => void }) {
+  const { profile } = useSession();
+  const [unpaid, setUnpaid] = useState(false);
+  const { busy, error, run } = useAction();
+  const check = async (tries?: number) => {
+    const paid = await checkPayment(o.id, tries);
+    setUnpaid(!paid);
+    if (paid) onDone();
+  };
+  // Someone who paid and then reloaded the page shouldn't have to press anything.
+  useEffect(() => {
+    void checkPayment(o.id, 1).then((paid) => paid && onDone(), () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per order
+  }, [o.id]);
+  return (
+    <Card className="grid gap-3">
+      <div>
+        <H2>Pay {rupees(o.total_paise)} to {o.vendor_name}</H2>
+        {o.pay_by && <Countdown to={o.pay_by} text="Time left to pay" />}
+      </div>
+      <p>Your order goes to the restaurant by itself once you&apos;ve paid.</p>
+      {unpaid && <p role="status" className="rounded-xl bg-lilac px-4 py-2.5 font-medium">No payment has arrived yet. If money left your account, don&apos;t pay again. We keep checking for you.</p>}
+      <Problem>{error}</Problem>
+      <Button disabled={busy} onClick={() => run(async () => { await openRazorpay(o, profile!.email); await check(); })}>{busy ? "Waiting for Razorpay…" : `Pay ${rupees(o.total_paise)}`}</Button>
+      <Button look="plain" disabled={busy} onClick={() => run(() => check(1))}>I have paid, check again</Button>
+    </Card>
+  );
 }
 
 function PayByUpi({ o, onDone }: { o: Order; onDone: () => void }) {
