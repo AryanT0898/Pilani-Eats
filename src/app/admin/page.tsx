@@ -21,7 +21,7 @@ export default function AdminPage() {
           <H2>Every part of the site</H2>
           <ul className="grid gap-2">
             <li><strong>Student:</strong> <Link href="/" className="font-semibold text-iris underline">open the food page</Link>. Ordering needs a BITS account.</li>
-            <li><strong>Restaurant:</strong> press Manage next to a shop below. Its owner sees the same screen.</li>
+            <li><strong>Restaurant:</strong> press Manage next to a shop below. There you can also add its owner, who signs in at <Link href="/owner" className="font-semibold text-iris underline">the restaurant page</Link> and sees only that shop.</li>
             <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-iris underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
           </ul>
         </Card>

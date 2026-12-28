@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ShopDesk } from "@/components/ShopDesk";
+import { ShopOwners } from "@/components/ShopOwners";
 import { Only, Page } from "@/components/ui";
 
 export default function AdminShopPage() {
@@ -11,6 +12,7 @@ export default function AdminShopPage() {
     <Page title="Shop">
       <Only roles={["ADMIN"]}>
         <Link href="/admin" className="font-semibold text-iris underline">Back to admin</Link>
+        <ShopOwners vendorId={id} />
         <ShopDesk vendorId={id} />
       </Only>
     </Page>
