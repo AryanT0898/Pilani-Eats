@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pilani Eats
 
-## Getting Started
+Food ordering for the BITS Pilani campus: students order, restaurants accept, riders deliver, and the student follows the rider on a live map.
 
-First, run the development server:
+Live demo: https://pilani-eats.vercel.app
+
+## Run it
+
+1. Install [Node.js](https://nodejs.org).
+2. Copy `.env.example` to `.env.local` and fill in both values (Supabase > Project Settings > API). Use the publishable key, never the secret one.
+3. Run:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+4. Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Where things are
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/app`: the pages (`/` student, `/owner` restaurant, `/rider` deliveries, `/admin` admin)
+- `src/components`, `src/lib`: shared parts, including the live map (`LiveMap.tsx`, `track.ts`)
+- `supabase/migrations`: database tables and rules, run in number order, then `supabase/seed.sql` for sample shops
+- `docs`: the build plan and notes on the videos that inspired it
 
-## Learn More
+## Check it
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx vitest run
+npx tsc --noEmit
+npx eslint .
+```
