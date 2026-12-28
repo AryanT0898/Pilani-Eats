@@ -17,6 +17,14 @@ export default function AdminPage() {
   return (
     <Page title="Admin">
       <Only roles={["ADMIN"]}>
+        <Card className="grid gap-3">
+          <H2>Every part of the site</H2>
+          <ul className="grid gap-2">
+            <li><strong>Student:</strong> <Link href="/" className="font-semibold text-tomato underline">open the food page</Link>. Ordering needs a BITS account.</li>
+            <li><strong>Restaurant:</strong> press Manage next to a shop below. Its owner sees the same screen.</li>
+            <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-tomato underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
+          </ul>
+        </Card>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {tab === "shops" && <Shops />}
         {tab === "orders" && <Orders />}

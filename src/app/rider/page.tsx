@@ -13,7 +13,7 @@ import { useShareLocation } from "@/lib/track";
 import type { Order } from "@/lib/types";
 
 export default function RiderPage() {
-  return <Page title="Deliveries" narrow><Only roles={["RIDER"]}><Rider /></Only></Page>;
+  return <Page title="Deliveries" narrow><Only roles={["RIDER", "ADMIN"]}><Rider /></Only></Page>;
 }
 
 function Rider() {

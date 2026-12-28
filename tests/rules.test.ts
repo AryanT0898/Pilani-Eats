@@ -140,6 +140,20 @@ describe("placing an order", () => {
 });
 
 describe("the journey of an order", () => {
+  it("lets the admin deliver personally, and nobody else hand it to them", async () => {
+    const id = await place(asha);
+    await move(owner, id, "ACCEPTED");
+    await expect(d.as(owner, "select assign_rider($1, $2)", [id, admin])).rejects.toThrow(/does not work/);
+    await expect(d.as(admin, "select assign_rider($1, $2)", [id, asha])).rejects.toThrow(/does not work/);
+    await d.as(admin, "select assign_rider($1, $2)", [id, admin]);
+    await move(admin, id, "PREPARING");
+    await move(admin, id, "OUT_FOR_DELIVERY");
+    const send = (u: string) => d.as(u, "insert into realtime.messages (extension) values ('broadcast')", [], `track:${id}`);
+    await send(admin);
+    await expect(send(rider)).rejects.toThrow(/row-level security/);
+    await expect(finish(rider, id, await pinOf(id))).rejects.toThrow(/not found/);
+    expect((await finish(admin, id, await pinOf(id))).ok).toBe(true);
+  });
   it("cash: placed to delivered, only in order", async () => {
     const id = await place(asha);
     await expect(move(owner, id, "PREPARING")).rejects.toThrow(/can't move/);

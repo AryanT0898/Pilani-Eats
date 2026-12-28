@@ -5,6 +5,7 @@ import { useAlarm } from "@/lib/alarm";
 import { useAction, useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
 import { clock, isTakingOrders, paymentText, statusText, todayIST } from "@/lib/order-state";
+import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
 import type { Invite, MenuItem, Order, Payment, Profile, Vendor } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
@@ -126,6 +127,8 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
   };
   const left = o.accept_by ? Math.max(0, Math.ceil((Date.parse(o.accept_by) - now) / 1000)) : 0;
   const upi = o.payment_method === "UPI";
+  const { profile } = useSession();
+  const me = profile?.role === "ADMIN" ? profile : null;
   const ready = riders.filter((r) => r.id);
 
   return (
@@ -158,10 +161,11 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
           <label htmlFor={`rider-${o.id}`} className="font-semibold">Rider</label>
           <select id={`rider-${o.id}`} className={inputLook} value={o.rider_id ?? ""} disabled={busy} onChange={(e) => e.target.value && call("assign_rider", { p_rider: e.target.value })}>
             <option value="">Choose a rider…</option>
-            {o.rider_id && !ready.some((r) => r.id === o.rider_id) && <option value={o.rider_id}>{o.rider_name}</option>}
+            {me && <option value={me.id}>Me ({me.full_name || "admin"})</option>}
+            {o.rider_id && o.rider_id !== me?.id && !ready.some((r) => r.id === o.rider_id) && <option value={o.rider_id}>{o.rider_name}</option>}
             {ready.map((r) => <option key={r.id} value={r.id!}>{r.full_name}</option>)}
           </select>
-          {ready.length === 0 && <p className="text-sm">No rider has signed in yet. Add one in the Riders tab, then ask them to sign in once.</p>}
+          {ready.length === 0 && !me && <p className="text-sm">No rider has signed in yet. Add one in the Riders tab, then ask them to sign in once.</p>}
         </div>
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">
