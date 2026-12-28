@@ -17,6 +17,43 @@
   color-scheme: light;
 }
 
+@layer base {
+  /* Very large monitors and TVs: scale the whole site up instead of leaving it tiny. */
+  @media (min-width: 1920px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2560px) {
+    html {
+      font-size: 137.5%;
+    }
+  }
+  @media (min-width: 3840px) {
+    html {
+      font-size: 200%;
+    }
+  }
+  body {
+    overflow-wrap: break-word;
+  }
+  /* Long names and links wrap instead of stretching the page. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Quick taps on + and − shouldn't zoom the page. */
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+  /* iPhones draw date boxes wider than their column without this. */
+  input[type="date"] {
+    appearance: none;
+  }
+}
+
 body {
   background: var(--color-ivory);
   color: var(--color-navy);
@@ -74,5 +111,7 @@ body {
 }
 
 .gutter {
-  padding-inline: max(16px, 4vw);
+  /* The safe areas keep content clear of a phone's notch and rounded corners. */
+  padding-left: max(16px, 4vw, env(safe-area-inset-left));
+  padding-right: max(16px, 4vw, env(safe-area-inset-right));
 }

@@ -93,10 +93,10 @@ export function TopBar() {
   const link = "flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-iris";
   const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
   return (
-    <header className="bg-navy text-ivory">
-      <div className="gutter mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 py-2">
+    <header className="bg-navy pt-[env(safe-area-inset-top)] text-ivory">
+      <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-x-3 py-2">
         <Link href="/" className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
-        <nav aria-label="Main" className="-mr-3 flex items-center">
+        <nav aria-label="Main" className="-mx-3 flex flex-wrap items-center">
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
           {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
           {profile && <Link href="/orders" className={link}>Orders</Link>}
@@ -114,7 +114,7 @@ export function Page({ title, children, narrow = false }: { title: string; child
   return (
     <>
       <TopBar />
-      <main className={`gutter mx-auto grid grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-28 ${narrow ? "max-w-[720px]" : "max-w-[1240px]"}`}>
+      <main className={`gutter mx-auto grid grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-28 ${narrow ? "max-w-[45rem]" : "max-w-[77.5rem]"}`}>
         <h1 className="font-display text-3xl leading-tight font-extrabold">{title}</h1>
         {!isConfigured && <Problem>The database isn&apos;t connected yet.</Problem>}
         {children}

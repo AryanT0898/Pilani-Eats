@@ -49,9 +49,10 @@ function OrderView() {
         {at >= 0 && (
           <ol className="grid grid-cols-5 gap-1.5" aria-label="Order progress">
             {journey.map((s, i) => (
-              <li key={s} aria-current={i === at ? "step" : undefined} className={`text-sm leading-tight ${i <= at ? "font-semibold" : "text-iris"}`}>
+              <li key={s} aria-current={i === at ? "step" : undefined} className={`relative text-sm leading-tight ${i <= at ? "font-semibold" : "text-iris"}`}>
                 <span className={`mb-1 block h-2 rounded-full ${i <= at ? "bg-iris" : "bg-lilac"}`} />
-                {["Placed", "Accepted", "Cooking", "On the way", "Delivered"][i]}
+                {/* No room for five words on a phone, where the heading above already says the step. */}
+                <span className="max-[479px]:sr-only">{["Placed", "Accepted", "Cooking", "On the way", "Delivered"][i]}</span>
               </li>
             ))}
           </ol>

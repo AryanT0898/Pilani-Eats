@@ -67,15 +67,15 @@ export default function Restaurant() {
           <H2>{category}</H2>
           <ul className="divide-y divide-lilac">
             {shown.filter((i) => i.category === category).map((i) => (
-              <li key={i.id} className={`flex items-center gap-4 py-4 ${i.is_available ? "" : "opacity-60"}`}>
-                <FoodPic path={i.image_path} art={i.art} alt="" className="size-20 flex-none rounded-2xl" />
-                <div className="min-w-0 flex-1">
+              <li key={i.id} className={`flex flex-wrap items-center gap-3 py-4 sm:gap-4 ${i.is_available ? "" : "opacity-60"}`}>
+                <FoodPic path={i.image_path} art={i.art} alt="" className="size-14 flex-none rounded-2xl min-[430px]:size-20" />
+                <div className="min-w-26 flex-1">
                   <p className="flex items-start gap-2 font-semibold"><span className="mt-0.5 flex"><VegMark veg={i.is_veg} /></span>{i.name}</p>
                   <p>{rupees(i.price_paise)} <span className="text-sm text-iris">{stars(i)}</span></p>
                   {i.description && <p className="text-sm text-iris">{i.description}</p>}
                 </div>
-                {!i.is_available ? <span className="flex-none font-semibold">Sold out</span> : qtyOf(i.id) === 0 ? (
-                  <Button look="plain" disabled={!open} onClick={() => change(i, 1)} aria-label={`Add ${i.name}`}>Add</Button>
+                {!i.is_available ? <span className="ml-auto flex-none font-semibold">Sold out</span> : qtyOf(i.id) === 0 ? (
+                  <Button look="plain" className="ml-auto" disabled={!open} onClick={() => change(i, 1)} aria-label={`Add ${i.name}`}>Add</Button>
                 ) : <Stepper name={i.name} qty={qtyOf(i.id)} onChange={(n) => change(i, n)} />}
               </li>
             ))}
@@ -84,8 +84,8 @@ export default function Restaurant() {
       ))}
 
       {cart && cart.vendorId === id && (
-        <div className="fixed inset-x-0 bottom-0 z-10 bg-navy px-4 py-3 text-ivory">
-          <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
+        <div className="fixed inset-x-0 bottom-0 z-10 bg-navy pt-3 pr-[max(16px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] text-ivory">
+          <div className="mx-auto flex max-w-[77.5rem] items-center justify-between gap-4">
             <p className="font-semibold">{cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} · {rupees(cartTotal(cart))}</p>
             <Link href="/checkout" className={btn()}>View cart</Link>
           </div>
@@ -97,7 +97,7 @@ export default function Restaurant() {
 
 function Stepper({ name, qty, onChange }: { name: string; qty: number; onChange: (n: number) => void }) {
   return (
-    <div className="flex flex-none items-center rounded-full bg-iris font-bold text-ivory">
+    <div className="ml-auto flex flex-none items-center rounded-full bg-iris font-bold text-ivory">
       <button type="button" className="size-11" aria-label={`One less ${name}`} onClick={() => onChange(qty - 1)}>−</button>
       <span className="min-w-6 text-center" aria-live="polite">{qty}</span>
       <button type="button" className="size-11" aria-label={`One more ${name}`} disabled={qty >= 20} onClick={() => onChange(qty + 1)}>+</button>

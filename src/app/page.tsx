@@ -52,14 +52,14 @@ export default function Home() {
       <TopBar />
       <main>
         <section className="bg-navy text-ivory md:grid md:grid-cols-[2fr_3fr] md:items-center">
-          <div className="px-[max(16px,4vw)] pt-2 pb-5 md:py-10 md:pr-8 xl:pl-[max(4vw,calc((100vw-1240px)/2+4vw))]">
+          <div className="pr-[max(16px,4vw,env(safe-area-inset-right))] pl-[max(16px,4vw,env(safe-area-inset-left))] pt-2 pb-5 md:py-10 md:pr-8 xl:pl-[max(4vw,calc((100vw-77.5rem)/2+4vw))]">
             <h1 className="font-display text-[2.1rem] leading-[1.05] font-extrabold sm:text-5xl">Hot food, right to your hostel</h1>
             <p className="mt-2 max-w-[24em] text-lg">Order from campus kitchens and watch your rider on the map.</p>
           </div>
-          <PilaniScene className="block aspect-[16/9] w-full md:aspect-auto md:h-[clamp(300px,34vw,430px)]" />
+          <PilaniScene className="block aspect-[16/9] w-full md:aspect-auto md:h-[clamp(18.75rem,34vw,26.875rem)]" />
         </section>
 
-        <section aria-label="Find food" className="gutter mx-auto max-w-[1240px] pt-5">
+        <section aria-label="Find food" className="gutter mx-auto max-w-[77.5rem] pt-5">
           <div className="flex flex-col gap-3 sm:flex-row">
             <label htmlFor="search" className="sr-only">Search restaurants or dishes</label>
             <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa, biryani, a restaurant…"
@@ -81,7 +81,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[1240px] pt-6 pb-14">
+        <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[77.5rem] pt-6 pb-14">
           <h2 id="kitchens" className="font-display text-3xl leading-tight font-bold">Restaurants</h2>
           {!isConfigured && <Problem>The database isn&apos;t connected yet, so there are no restaurants to show.</Problem>}
           <Problem>{error}</Problem>
@@ -121,7 +121,7 @@ export default function Home() {
         </section>
       </main>
       <footer className="bg-navy text-ivory">
-        <div className="gutter mx-auto max-w-[1240px] py-8">
+        <div className="gutter mx-auto max-w-[77.5rem] py-8">
           <p className="font-display text-xl font-bold">Pilani Eats</p>
           <p className="max-w-[60ch]">A student project in demo mode with made-up restaurants. Not an official BITS Pilani service.</p>
         </div>

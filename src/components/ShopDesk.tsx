@@ -137,7 +137,7 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
         <div><H2>{o.order_code}</H2><p className="font-semibold">{statusText[o.status]}{o.status === "PLACED" && ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`}</p></div>
         <p className="font-display text-2xl font-bold">{rupees(o.total_paise)}</p>
       </div>
-      <ul>{o.order_items.map((i) => <li key={i.id} className="flex items-center gap-2 text-lg"><VegMark veg={i.is_veg} /><strong>{i.quantity} ×</strong> {i.item_name_snapshot}</li>)}</ul>
+      <ul>{o.order_items.map((i) => <li key={i.id} className="flex items-center gap-2 text-lg"><VegMark veg={i.is_veg} /><strong className="flex-none">{i.quantity} ×</strong> {i.item_name_snapshot}</li>)}</ul>
       {o.note && <p className="rounded-xl bg-lilac px-3 py-2 font-medium">Note: {o.note}</p>}
       <div>
         <p className="font-semibold">{o.customer_name} · <a className="text-iris underline" href={`tel:+91${o.customer_phone}`}>{o.customer_phone}</a></p>

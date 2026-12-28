@@ -79,7 +79,7 @@ export function LiveMap({ drop, rider }: { drop: Point; rider: Point | null }) {
 
   useEffect(() => show(), [rider?.lat, rider?.lng]);
 
-  return <div ref={box} className="isolate h-80 w-full overflow-hidden rounded-3xl bg-lilac" role="region" aria-label="Map of the delivery" />;
+  return <div ref={box} className="isolate h-[clamp(13rem,55svh,20rem)] w-full overflow-hidden rounded-3xl bg-lilac" role="region" aria-label="Map of the delivery" />;
 }
 
 /** Drag the pin or tap the map. Give it a new `key` to start from another place. */
@@ -109,5 +109,5 @@ export function PinPicker({ start, onMove }: { start: Point; onMove: (p: Point) 
       map?.remove();
     };
   }, []);
-  return <div ref={box} className="isolate h-64 w-full overflow-hidden rounded-2xl bg-lilac" role="region" aria-label="Move the pin to your exact spot" />;
+  return <div ref={box} className="isolate h-[clamp(12rem,50svh,16rem)] w-full overflow-hidden rounded-2xl bg-lilac" role="region" aria-label="Move the pin to your exact spot" />;
 }

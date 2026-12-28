@@ -81,10 +81,10 @@ function Checkout() {
         <H2>{vendor.name}</H2>
         <ul className="divide-y divide-lilac">
           {cart.lines.map((l) => (
-            <li key={l.id} className="flex items-center gap-3 py-2.5">
+            <li key={l.id} className="flex flex-wrap items-center gap-3 py-2.5">
               <VegMark veg={l.isVeg} />
-              <span className="min-w-0 flex-1">{l.qty} × {l.name}</span>
-              <span className="font-medium">{rupees(l.pricePaise * l.qty)}</span>
+              <span className="min-w-28 flex-1">{l.qty} × {l.name}</span>
+              <span className="ml-auto font-medium">{rupees(l.pricePaise * l.qty)}</span>
               <button type="button" className="min-h-11 px-1 font-semibold text-iris underline" aria-label={`Remove ${l.name}`}
                 onClick={() => setQty({ id: cart.vendorId, name: cart.vendorName }, { id: l.id, name: l.name, price_paise: l.pricePaise, is_veg: l.isVeg }, 0)}>Remove</button>
             </li>
