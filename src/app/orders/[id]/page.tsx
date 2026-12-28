@@ -48,15 +48,15 @@ function OrderView() {
         {at >= 0 && (
           <ol className="grid grid-cols-5 gap-1.5" aria-label="Order progress">
             {journey.map((s, i) => (
-              <li key={s} aria-current={i === at ? "step" : undefined} className={`text-sm leading-tight ${i <= at ? "font-semibold" : "text-soft"}`}>
-                <span className={`mb-1 block h-2 rounded-full ${i <= at ? "bg-tomato" : "bg-sand"}`} />
+              <li key={s} aria-current={i === at ? "step" : undefined} className={`text-sm leading-tight ${i <= at ? "font-semibold" : "text-iris"}`}>
+                <span className={`mb-1 block h-2 rounded-full ${i <= at ? "bg-iris" : "bg-lilac"}`} />
                 {["Placed", "Accepted", "Cooking", "On the way", "Delivered"][i]}
               </li>
             ))}
           </ol>
         )}
         {o.status === "PLACED" && o.accept_by && <Countdown to={o.accept_by} text="The restaurant has this long to accept" />}
-        {o.refund_status === "DUE" && <p className="rounded-xl bg-turmeric px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. The restaurant sends it back to your UPI after checking your payment. If it doesn&apos;t arrive, use the help form below.</p>}
+        {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. The restaurant sends it back to your UPI after checking your payment. If it doesn&apos;t arrive, use the help form below.</p>}
         {o.refund_status === "DONE" && <p className="font-semibold">Refund sent. Reference {o.refund_ref}</p>}
         {(o.status === "AWAITING_PAYMENT" || o.status === "PLACED") && (
           <Button look="plain" className="justify-self-start" disabled={cancel.busy}
@@ -77,7 +77,7 @@ function OrderView() {
             <p>Your rider is <strong>{o.rider_name}</strong></p>
             {o.rider_phone && <a className={btn("good")} href={`tel:+91${o.rider_phone}`}>Call rider</a>}
           </div>
-          <div className="rounded-2xl bg-turmeric p-4 text-center">
+          <div className="rounded-2xl bg-lilac p-4 text-center">
             <p className="font-semibold">Give this PIN to the rider when you get your food</p>
             <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{pin}</p>
             {o.payment_method === "CASH" && <p className="font-semibold">Keep {rupees(o.total_paise)} ready in cash</p>}
@@ -98,7 +98,7 @@ function OrderView() {
         </ul>
         <p>{paymentText(o)}</p>
         <p>To {o.drop_name}, {o.drop_detail}</p>
-        <p className="text-sm text-soft">{clock(o.created_at)}</p>
+        <p className="text-sm text-iris">{clock(o.created_at)}</p>
         {o.vendor_phone && <a className={`${btn("quiet")} justify-self-start`} href={`tel:+91${o.vendor_phone}`}>Call restaurant</a>}
       </Card>
       <Card className="grid gap-3"><H2>Need help?</H2><HelpForm orderId={o.id} /></Card>
@@ -117,7 +117,7 @@ function PayByUpi({ o, onDone }: { o: Order; onDone: () => void }) {
     const pay = must(await supabase.from("vendor_payment").select("*").eq("vendor_id", o.vendor_id).single()) as Payment;
     const link = pay.upi_id ? upiLink({ upiId: pay.upi_id, payee: pay.payee_name || o.vendor_name, paise: o.total_paise, note: o.order_code }) : null;
     const [qr, photo] = await Promise.all([
-      link ? QRCode.toDataURL(link, { width: 480, margin: 2 }) : null,
+      link ? QRCode.toDataURL(link, { width: 480, margin: 2, color: { dark: "#00105b", light: "#fcf9ec" } }) : null,
       pay.qr_path ? supabase.storage.from("qr").createSignedUrl(pay.qr_path, 1800) : null,
     ]);
     return { pay, link, qr, photo: photo?.data?.signedUrl ?? null };
@@ -136,7 +136,7 @@ function PayByUpi({ o, onDone }: { o: Order; onDone: () => void }) {
           {/* eslint-disable-next-line @next/next/no-img-element -- made in the browser */}
           <img src={qr} alt={`QR code to pay ${rupees(o.total_paise)}`} className="w-60 rounded-2xl" />
           <figcaption>Scan with any UPI app. The amount is already filled in.</figcaption>
-          <a href={qr} download={`${o.order_code}-qr.png`} className="font-semibold text-tomato underline">Save QR to pay from this phone</a>
+          <a href={qr} download={`${o.order_code}-qr.png`} className="font-semibold text-iris underline">Save QR to pay from this phone</a>
         </figure>
       )}
       {pay.upi_id && (
@@ -182,7 +182,7 @@ function Rate({ o, ratings, onDone }: { o: Order; ratings: { menu_item_id: strin
             <span role="group" aria-label={`Rate ${i.item_name_snapshot}`}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <button key={n} type="button" disabled={busy || given > 0} aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={given === n}
-                  className={`size-11 text-3xl leading-none ${n <= given ? "text-tomato" : "text-soft/60"}`}
+                  className={`size-11 text-3xl leading-none ${n <= given ? "text-navy" : "text-lilac"}`}
                   onClick={() => run(async () => { await rpc("rate_item", { p_order: o.id, p_item: i.menu_item_id, p_stars: n }); onDone(); })}>★</button>
               ))}
             </span>

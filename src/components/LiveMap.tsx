@@ -5,11 +5,11 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { Point } from "@/lib/geo";
 
 const pin = (label: string, color: string) =>
-  `<svg viewBox="0 0 44 54" width="44" height="54" aria-hidden="true"><path d="M22 53C8 36 3 29 3 20a19 19 0 0 1 38 0c0 9-5 16-19 33Z" fill="${color}" stroke="#fff" stroke-width="3"/>${label}</svg>`;
-const HOME = pin('<path d="M12 21 22 12l10 9v10H12Z" fill="#fff"/>', "#2b1410");
+  `<svg viewBox="0 0 44 54" width="44" height="54" aria-hidden="true"><path d="M22 53C8 36 3 29 3 20a19 19 0 0 1 38 0c0 9-5 16-19 33Z" fill="${color}" stroke="#fcf9ec" stroke-width="3"/>${label}</svg>`;
+const HOME = pin('<path d="M12 21 22 12l10 9v10H12Z" fill="#fcf9ec"/>', "#00105b");
 const SCOOTER = pin(
-  '<circle cx="15" cy="27" r="4" fill="#fff"/><circle cx="29" cy="27" r="4" fill="#fff"/><path d="M13 12h4l2 11h9l1-7h-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
-  "#c92a1b",
+  '<circle cx="15" cy="27" r="4" fill="#fcf9ec"/><circle cx="29" cy="27" r="4" fill="#fcf9ec"/><path d="M13 12h4l2 11h9l1-7h-6" fill="none" stroke="#fcf9ec" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  "#6061b6",
 );
 
 /** The library loads first, so the page may have closed by then: `gone` is checked before touching the box. */
@@ -64,7 +64,7 @@ export function LiveMap({ drop, rider }: { drop: Point; rider: Point | null }) {
       parts.current = {
         map,
         scooter: L.marker(drop, { icon: icon(SCOOTER), alt: "Rider", zIndexOffset: 500 }),
-        line: L.polyline([], { color: "#c92a1b", weight: 4, dashArray: "2 9" }),
+        line: L.polyline([], { color: "#6061b6", weight: 4, dashArray: "2 9" }),
       };
       show();
     });
@@ -79,7 +79,7 @@ export function LiveMap({ drop, rider }: { drop: Point; rider: Point | null }) {
 
   useEffect(() => show(), [rider?.lat, rider?.lng]);
 
-  return <div ref={box} className="isolate h-80 w-full overflow-hidden rounded-3xl bg-sand" role="region" aria-label="Map of the delivery" />;
+  return <div ref={box} className="isolate h-80 w-full overflow-hidden rounded-3xl bg-lilac" role="region" aria-label="Map of the delivery" />;
 }
 
 /** Drag the pin or tap the map. Give it a new `key` to start from another place. */
@@ -109,5 +109,5 @@ export function PinPicker({ start, onMove }: { start: Point; onMove: (p: Point) 
       map?.remove();
     };
   }, []);
-  return <div ref={box} className="isolate h-64 w-full overflow-hidden rounded-2xl bg-sand" role="region" aria-label="Move the pin to your exact spot" />;
+  return <div ref={box} className="isolate h-64 w-full overflow-hidden rounded-2xl bg-lilac" role="region" aria-label="Move the pin to your exact spot" />;
 }

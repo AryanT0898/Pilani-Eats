@@ -57,7 +57,7 @@ export default function Restaurant() {
           })}>{saved ? "Saved ✓" : "Save kitchen"}</Button>
         )}
       </div>
-      {!open && <p className="rounded-xl bg-ink px-4 py-2.5 font-medium text-white">Not taking orders right now. You can still look at the menu.</p>}
+      {!open && <p className="rounded-xl bg-navy px-4 py-2.5 font-medium text-ivory">Not taking orders right now. You can still look at the menu.</p>}
       <Problem>{save.error ?? error}</Problem>
       <Check label="Show only veg" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
       {shown.length === 0 && <p>Nothing on the menu here yet.</p>}
@@ -65,14 +65,14 @@ export default function Restaurant() {
       {[...new Set(shown.map((i) => i.category))].map((category) => (
         <Card key={category}>
           <H2>{category}</H2>
-          <ul className="divide-y divide-sand">
+          <ul className="divide-y divide-lilac">
             {shown.filter((i) => i.category === category).map((i) => (
               <li key={i.id} className={`flex items-center gap-4 py-4 ${i.is_available ? "" : "opacity-60"}`}>
                 <FoodPic path={i.image_path} art={i.art} alt="" className="size-20 flex-none rounded-2xl" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-start gap-2 font-semibold"><span className="mt-0.5 flex"><VegMark veg={i.is_veg} /></span>{i.name}</p>
-                  <p>{rupees(i.price_paise)} <span className="text-sm text-soft">{stars(i)}</span></p>
-                  {i.description && <p className="text-sm text-soft">{i.description}</p>}
+                  <p>{rupees(i.price_paise)} <span className="text-sm text-iris">{stars(i)}</span></p>
+                  {i.description && <p className="text-sm text-iris">{i.description}</p>}
                 </div>
                 {!i.is_available ? <span className="flex-none font-semibold">Sold out</span> : qtyOf(i.id) === 0 ? (
                   <Button look="plain" disabled={!open} onClick={() => change(i, 1)} aria-label={`Add ${i.name}`}>Add</Button>
@@ -84,7 +84,7 @@ export default function Restaurant() {
       ))}
 
       {cart && cart.vendorId === id && (
-        <div className="fixed inset-x-0 bottom-0 z-10 bg-ink px-4 py-3 text-white">
+        <div className="fixed inset-x-0 bottom-0 z-10 bg-navy px-4 py-3 text-ivory">
           <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
             <p className="font-semibold">{cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} · {rupees(cartTotal(cart))}</p>
             <Link href="/checkout" className={btn()}>View cart</Link>
@@ -97,7 +97,7 @@ export default function Restaurant() {
 
 function Stepper({ name, qty, onChange }: { name: string; qty: number; onChange: (n: number) => void }) {
   return (
-    <div className="flex flex-none items-center rounded-full bg-tomato font-bold text-white">
+    <div className="flex flex-none items-center rounded-full bg-iris font-bold text-ivory">
       <button type="button" className="size-11" aria-label={`One less ${name}`} onClick={() => onChange(qty - 1)}>−</button>
       <span className="min-w-6 text-center" aria-live="polite">{qty}</span>
       <button type="button" className="size-11" aria-label={`One more ${name}`} disabled={qty >= 20} onClick={() => onChange(qty + 1)}>+</button>

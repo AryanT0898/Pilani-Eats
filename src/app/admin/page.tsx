@@ -20,9 +20,9 @@ export default function AdminPage() {
         <Card className="grid gap-3">
           <H2>Every part of the site</H2>
           <ul className="grid gap-2">
-            <li><strong>Student:</strong> <Link href="/" className="font-semibold text-tomato underline">open the food page</Link>. Ordering needs a BITS account.</li>
+            <li><strong>Student:</strong> <Link href="/" className="font-semibold text-iris underline">open the food page</Link>. Ordering needs a BITS account.</li>
             <li><strong>Restaurant:</strong> press Manage next to a shop below. Its owner sees the same screen.</li>
-            <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-tomato underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
+            <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-iris underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
           </ul>
         </Card>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
@@ -48,12 +48,12 @@ function Shops() {
       <Card className="grid gap-3">
         <H2>Shops</H2>
         <Problem>{error ?? act.error}</Problem>
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-lilac">
           {data?.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div><p className="font-semibold">{v.name}</p><p className="text-sm">{!v.is_active ? "Hidden from students" : v.is_open ? "Open" : "Closed"}</p></div>
               <div className="flex flex-wrap gap-2">
-                <Link href={`/admin/shop/${v.id}`} className="inline-flex min-h-11 items-center rounded-full bg-tomato px-5 font-semibold text-white">Manage</Link>
+                <Link href={`/admin/shop/${v.id}`} className="inline-flex min-h-11 items-center rounded-full bg-iris px-5 font-semibold text-ivory">Manage</Link>
                 <Button look="plain" disabled={act.busy} onClick={() => act.run(async () => { await rpc("admin_set_vendor_active", { p_vendor: v.id, p_active: !v.is_active }); reload(); })}>{v.is_active ? "Hide" : "Show"}</Button>
               </div>
             </li>
@@ -80,9 +80,9 @@ function Orders() {
       <H2>Last 100 orders</H2>
       <Problem>{error}</Problem>
       {data?.length === 0 && <p>No orders yet.</p>}
-      <ul className="divide-y divide-sand">
+      <ul className="divide-y divide-lilac">
         {data?.map((o) => (
-          <li key={o.id} className={`py-2.5 ${o.refund_status === "DUE" ? "bg-turmeric px-3" : ""}`}>
+          <li key={o.id} className={`py-2.5 ${o.refund_status === "DUE" ? "bg-lilac px-3" : ""}`}>
             <p className="flex justify-between gap-3 font-semibold"><span>{o.order_code} · {o.vendor_name} · {statusText[o.status]}</span><span>{rupees(o.total_paise)}</span></p>
             <p className="text-sm">{clock(o.created_at)} · {o.customer_name}, {o.customer_phone} · {paymentText(o)}{o.end_reason && ` · ${o.end_reason}`}</p>
           </li>
@@ -129,7 +129,7 @@ function Totals() {
       <H2>Delivered orders by shop</H2>
       <Field label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
       <Problem>{error}</Problem>
-      <ul className="divide-y divide-sand">
+      <ul className="divide-y divide-lilac">
         {data?.map((r) => (
           <li key={r.vendor_id} className="py-2.5">
             <p className="font-semibold">{r.vendor_name}: {r.delivered} delivered</p>
@@ -154,7 +154,7 @@ function People() {
       <Card className="grid gap-3">
         <H2>Staff</H2>
         <Problem>{error ?? act.error}</Problem>
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-lilac">
           {data?.people.map((p) => (
             <li key={p.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
@@ -209,7 +209,7 @@ function Places() {
       <Card className="grid gap-3">
         <H2>Delivery places</H2>
         <Problem>{error ?? act.error}</Problem>
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-lilac">
           {data?.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <a className="flex min-h-11 items-center font-semibold underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=18/${p.lat}/${p.lng}`}>{p.name}</a>

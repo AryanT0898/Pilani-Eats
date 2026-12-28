@@ -40,7 +40,7 @@ function Account() {
           <Card className="grid gap-2">
             <H2>Saved kitchens</H2>
             {data.saved.length === 0 && <p>Tap &quot;Save kitchen&quot; on a restaurant to keep it here.</p>}
-            {data.saved.map((s) => s.vendors && <Link key={s.vendor_id} href={`/r/${s.vendor_id}`} className="flex min-h-11 items-center font-semibold text-tomato underline">{s.vendors.name}</Link>)}
+            {data.saved.map((s) => s.vendors && <Link key={s.vendor_id} href={`/r/${s.vendor_id}`} className="flex min-h-11 items-center font-semibold text-iris underline">{s.vendors.name}</Link>)}
           </Card>
           <Card className="grid gap-2">
             <H2>Saved addresses</H2>
@@ -55,7 +55,7 @@ function Account() {
           <Card className="grid gap-3">
             <H2>Help and support</H2>
             {data.tickets.map((t) => (
-              <div key={t.id} className="rounded-xl bg-cream p-3">
+              <div key={t.id} className="rounded-xl bg-ivory p-3">
                 <p>{t.message}</p>
                 <p className="font-semibold">{t.reply ? `Reply: ${t.reply}` : t.is_open ? "Waiting for a reply" : "Closed"}</p>
               </div>

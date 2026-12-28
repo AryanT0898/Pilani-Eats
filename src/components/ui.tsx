@@ -10,10 +10,10 @@ import { useAction } from "@/lib/hooks";
 import { DishArt, type Dish } from "./DishArt";
 
 const looks = {
-  main: "bg-tomato text-white hover:bg-tomato-deep",
-  good: "bg-leaf text-white",
-  plain: "border-2 border-ink bg-paper",
-  quiet: "bg-sand",
+  main: "bg-iris text-ivory hover:bg-navy",
+  good: "bg-navy text-ivory",
+  plain: "border-2 border-navy bg-ivory",
+  quiet: "bg-lilac",
 };
 export const btn = (look: keyof typeof looks = "main") =>
   `inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-semibold disabled:opacity-50 ${looks[look]}`;
@@ -22,7 +22,7 @@ export function Button({ look = "main", className = "", ...p }: React.ComponentP
   return <button type="button" {...p} className={`${btn(look)} ${className}`} />;
 }
 
-export const inputLook = "min-h-11 w-full min-w-0 rounded-xl border-2 border-ink/40 bg-paper px-3 py-2 focus:border-ink";
+export const inputLook = "min-h-11 w-full min-w-0 rounded-xl border-2 border-iris bg-ivory px-3 py-2 focus:border-navy";
 
 export function Field({ label, hint, ...p }: React.ComponentProps<"input"> & { label: string; hint?: string }) {
   const id = useId();
@@ -30,7 +30,7 @@ export function Field({ label, hint, ...p }: React.ComponentProps<"input"> & { l
     <div className="min-w-0">
       <label htmlFor={id} className="font-semibold">{label}</label>
       <input id={id} {...p} className={inputLook} aria-describedby={hint ? `${id}-h` : undefined} />
-      {hint && <p id={`${id}-h`} className="text-sm text-soft">{hint}</p>}
+      {hint && <p id={`${id}-h`} className="text-sm text-iris">{hint}</p>}
     </div>
   );
 }
@@ -38,18 +38,18 @@ export function Field({ label, hint, ...p }: React.ComponentProps<"input"> & { l
 export function Check({ label, ...p }: React.ComponentProps<"input"> & { label: string }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
-      <input type="checkbox" {...p} className="size-5 flex-none accent-tomato" />
+      <input type="checkbox" {...p} className="size-5 flex-none accent-iris" />
       {label}
     </label>
   );
 }
 
 export function Problem({ children }: { children?: React.ReactNode }) {
-  return children ? <p role="alert" className="rounded-xl bg-tomato px-4 py-2.5 font-medium text-white">{children}</p> : null;
+  return children ? <p role="alert" className="rounded-xl bg-navy px-4 py-2.5 font-medium text-ivory">{children}</p> : null;
 }
 
 export function Card({ className = "", ...p }: React.ComponentProps<"section">) {
-  return <section {...p} className={`min-w-0 rounded-3xl bg-paper p-4 sm:p-5 ${className}`} />;
+  return <section {...p} className={`min-w-0 rounded-3xl bg-ivory p-4 ring-2 ring-lilac sm:p-5 ${className}`} />;
 }
 
 export const H2 = ({ children }: { children: React.ReactNode }) => (
@@ -57,10 +57,10 @@ export const H2 = ({ children }: { children: React.ReactNode }) => (
 );
 
 export function VegMark({ veg }: { veg: boolean }) {
-  const tone = veg ? "border-leaf" : "border-tomato-deep";
+  const tone = veg ? "border-veg" : "border-nonveg";
   return (
-    <span role="img" aria-label={veg ? "Veg" : "Non-veg"} className={`inline-grid size-4.5 flex-none place-items-center border-2 bg-white ${tone}`}>
-      <span className={`size-2 rounded-full ${veg ? "bg-leaf" : "bg-tomato-deep"}`} />
+    <span role="img" aria-label={veg ? "Veg" : "Non-veg"} className={`inline-grid size-4.5 flex-none place-items-center border-2 bg-ivory ${tone}`}>
+      <span className={`size-2 rounded-full ${veg ? "bg-veg" : "bg-nonveg"}`} />
     </span>
   );
 }
@@ -79,7 +79,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
     <div role="group" aria-label="Sections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
       {tabs.map(([id, label]) => (
         <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
-          className={`min-h-11 flex-none rounded-full px-4 font-semibold ${value === id ? "bg-ink text-white" : "bg-sand"}`}>
+          className={`min-h-11 flex-none rounded-full px-4 font-semibold ${value === id ? "bg-navy text-ivory" : "bg-lilac"}`}>
           {label}
         </button>
       ))}
@@ -90,10 +90,10 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
 export function TopBar() {
   const { ready, profile } = useSession();
   const count = cartCount(useCart());
-  const link = "flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-tomato-deep";
+  const link = "flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-iris";
   const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
   return (
-    <header className="bg-tomato text-white">
+    <header className="bg-navy text-ivory">
       <div className="gutter mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 py-2">
         <Link href="/" className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
         <nav aria-label="Main" className="-mr-3 flex items-center">

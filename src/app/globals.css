@@ -1,15 +1,14 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-cream: #fff6e6;
-  --color-paper: #fffdf8;
-  --color-sand: #f6e3c0;
-  --color-tomato: #c92a1b;
-  --color-tomato-deep: #9c1c12;
-  --color-turmeric: #f7b21b;
-  --color-ink: #2b1410;
-  --color-soft: #6d4f45;
-  --color-leaf: #1c7a3e;
+  /* The whole site uses these four colours. */
+  --color-navy: #00105b;
+  --color-iris: #6061b6;
+  --color-lilac: #c9b5e0;
+  --color-ivory: #fcf9ec;
+  /* Only for the standard veg and non-veg food marks. */
+  --color-veg: #1c7a3e;
+  --color-nonveg: #9c1c12;
   --font-display: var(--font-baloo), system-ui, sans-serif;
   --font-sans: var(--font-hind), system-ui, sans-serif;
 }
@@ -19,14 +18,31 @@
 }
 
 body {
-  background: var(--color-cream);
-  color: var(--color-ink);
+  background: var(--color-ivory);
+  color: var(--color-navy);
   overflow-x: clip;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--color-navy);
   outline-offset: 2px;
+}
+.bg-navy :focus-visible {
+  outline-color: var(--color-lilac);
+}
+
+/* The street map comes from OpenStreetMap in its own colours, so tint it to match. */
+.leaflet-tile-pane {
+  filter: grayscale(1) sepia(0.45) hue-rotate(205deg) saturate(1.5) brightness(0.93) contrast(1.2);
+}
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-control-attribution,
+.leaflet-container .leaflet-control-attribution a {
+  background-color: var(--color-ivory);
+  color: var(--color-navy);
+}
+.leaflet-attribution-flag {
+  display: none !important;
 }
 
 .wheel {

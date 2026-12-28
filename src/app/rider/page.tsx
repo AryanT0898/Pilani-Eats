@@ -31,7 +31,7 @@ function Rider() {
   return (
     <>
       <Problem>{error}</Problem>
-      <Card className={`grid gap-3 ${sharing ? "" : "bg-turmeric"}`}>
+      <Card className={`grid gap-3 ${sharing ? "" : "bg-lilac"}`}>
         <H2>{sharing ? "Location sharing is on" : "Turn on location to start"}</H2>
         {sharing ? (
           <>
@@ -80,7 +80,7 @@ function Delivery({ o, me, reload }: { o: Order; me: Point | null; reload: () =>
         <a className={btn("good")} href={`tel:+91${o.customer_phone}`}>Call {o.customer_name.split(" ")[0]}</a>
         <a className={btn("quiet")} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${drop.lat},${drop.lng}`}>Directions</a>
       </div>
-      <p className={`rounded-xl px-4 py-3 text-lg font-bold ${cash ? "bg-turmeric" : "bg-sand"}`}>{cash ? `Collect ${rupees(o.total_paise)} in cash` : "Already paid by UPI. Don't collect money."}</p>
+      <p className={`rounded-xl px-4 py-3 text-lg font-bold ${cash ? "bg-navy text-ivory" : "bg-lilac"}`}>{cash ? `Collect ${rupees(o.total_paise)} in cash` : "Already paid by UPI. Don't collect money."}</p>
       <form className="grid gap-3" onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {

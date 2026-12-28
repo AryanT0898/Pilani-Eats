@@ -79,23 +79,23 @@ function Checkout() {
     <>
       <Card>
         <H2>{vendor.name}</H2>
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-lilac">
           {cart.lines.map((l) => (
             <li key={l.id} className="flex items-center gap-3 py-2.5">
               <VegMark veg={l.isVeg} />
               <span className="min-w-0 flex-1">{l.qty} × {l.name}</span>
               <span className="font-medium">{rupees(l.pricePaise * l.qty)}</span>
-              <button type="button" className="min-h-11 px-1 font-semibold text-tomato underline" aria-label={`Remove ${l.name}`}
+              <button type="button" className="min-h-11 px-1 font-semibold text-iris underline" aria-label={`Remove ${l.name}`}
                 onClick={() => setQty({ id: cart.vendorId, name: cart.vendorName }, { id: l.id, name: l.name, price_paise: l.pricePaise, is_veg: l.isVeg }, 0)}>Remove</button>
             </li>
           ))}
         </ul>
-        <Link href={`/r/${vendor.id}`} className="inline-flex min-h-11 items-center font-semibold text-tomato underline">Add more food</Link>
+        <Link href={`/r/${vendor.id}`} className="inline-flex min-h-11 items-center font-semibold text-iris underline">Add more food</Link>
       </Card>
 
       <Card className="grid gap-3">
         <H2>Your details</H2>
-        {profile?.phone ? <p>{profile.full_name}, {profile.phone} <Link href="/account" className="font-semibold text-tomato underline">Change</Link></p> : (
+        {profile?.phone ? <p>{profile.full_name}, {profile.phone} <Link href="/account" className="font-semibold text-iris underline">Change</Link></p> : (
           <><p>Add your phone number to order. You only do this once.</p><PhoneForm /></>
         )}
       </Card>

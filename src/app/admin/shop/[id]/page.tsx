@@ -10,7 +10,7 @@ export default function AdminShopPage() {
   return (
     <Page title="Shop">
       <Only roles={["ADMIN"]}>
-        <Link href="/admin" className="font-semibold text-tomato underline">Back to admin</Link>
+        <Link href="/admin" className="font-semibold text-iris underline">Back to admin</Link>
         <ShopDesk vendorId={id} />
       </Only>
     </Page>

@@ -58,7 +58,7 @@ export function ShopDesk({ vendorId }: { vendorId: string }) {
 
   return (
     <>
-      <Card className={`grid gap-3 ${taking ? "" : "bg-sand"}`}>
+      <Card className={`grid gap-3 ${taking ? "" : "bg-lilac"}`}>
         <H2>{vendor.name}</H2>
         <p className="font-semibold">
           {!vendor.is_open ? "Closed. Students can't order." : taking ? "Open and taking orders" : `Paused until ${new Date(vendor.paused_until!).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
@@ -68,7 +68,7 @@ export function ShopDesk({ vendorId }: { vendorId: string }) {
           {vendor.is_open && (taking
             ? <Button look="quiet" disabled={act.busy} onClick={() => update({ paused_until: new Date(Date.now() + 15 * 60000).toISOString() })}>Pause for 15 minutes</Button>
             : <Button look="good" disabled={act.busy} onClick={() => update({ paused_until: null })}>Resume now</Button>)}
-          {alarm.on ? <span className="flex min-h-11 items-center font-semibold text-leaf">Order sound is on</span> : <Button onClick={alarm.turnOn}>Turn on order sound</Button>}
+          {alarm.on ? <span className="flex min-h-11 items-center font-semibold text-navy">Order sound is on</span> : <Button onClick={alarm.turnOn}>Turn on order sound</Button>}
         </div>
         <p className="text-sm">Keep this page open to hear new orders.</p>
         <Problem>{act.error ?? orders.error ?? staff.error}</Problem>
@@ -97,7 +97,7 @@ function OrdersTab({ orders, riders, now, reload }: { orders: Order[]; riders: P
       {done.length > 0 && (
         <Card>
           <H2>Finished</H2>
-          <ul className="divide-y divide-sand">
+          <ul className="divide-y divide-lilac">
             {done.map((o) => (
               <li key={o.id} className="py-2.5">
                 <p className="flex justify-between gap-3 font-semibold"><span>{o.order_code} · {statusText[o.status]}</span><span>{rupees(o.total_paise)}</span></p>
@@ -132,22 +132,22 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
   const ready = riders.filter((r) => r.id);
 
   return (
-    <Card className={`grid gap-3 ${o.status === "PLACED" ? "outline-4 outline-turmeric" : ""}`}>
+    <Card className={`grid gap-3 ${o.status === "PLACED" ? "outline-4 outline-iris" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div><H2>{o.order_code}</H2><p className="font-semibold">{statusText[o.status]}{o.status === "PLACED" && ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`}</p></div>
         <p className="font-display text-2xl font-bold">{rupees(o.total_paise)}</p>
       </div>
       <ul>{o.order_items.map((i) => <li key={i.id} className="flex items-center gap-2 text-lg"><VegMark veg={i.is_veg} /><strong>{i.quantity} ×</strong> {i.item_name_snapshot}</li>)}</ul>
-      {o.note && <p className="rounded-xl bg-turmeric px-3 py-2 font-medium">Note: {o.note}</p>}
+      {o.note && <p className="rounded-xl bg-lilac px-3 py-2 font-medium">Note: {o.note}</p>}
       <div>
-        <p className="font-semibold">{o.customer_name} · <a className="text-tomato underline" href={`tel:+91${o.customer_phone}`}>{o.customer_phone}</a></p>
+        <p className="font-semibold">{o.customer_name} · <a className="text-iris underline" href={`tel:+91${o.customer_phone}`}>{o.customer_phone}</a></p>
         <p>{o.drop_name}, {o.drop_detail}</p>
         <p>{paymentText(o)}</p>
       </div>
 
       {o.status === "PLACED" && (
         <>
-          {upi && <p className="rounded-xl bg-sand px-3 py-2">Open your UPI app and look for <strong>{rupees(o.total_paise)}</strong> with reference <strong className="break-all">{o.upi_ref}</strong>. Accept only if the money is there.</p>}
+          {upi && <p className="rounded-xl bg-lilac px-3 py-2">Open your UPI app and look for <strong>{rupees(o.total_paise)}</strong> with reference <strong className="break-all">{o.upi_ref}</strong>. Accept only if the money is there.</p>}
           <div className="flex flex-wrap gap-2">
             <Button look="good" disabled={busy || left === 0} onClick={() => to("ACCEPTED", { p_paid: upi || null })}>{upi ? "Money received, accept" : "Accept"}</Button>
             {upi && <Button look="plain" disabled={busy} onClick={() => confirm("Reject because the money didn't arrive? No refund will be recorded.") && to("REJECTED", { p_reason: "Payment not received", p_paid: false })}>Money not received</Button>}
@@ -198,7 +198,7 @@ function MenuTab({ vendorId }: { vendorId: string }) {
       <div className="flex items-center justify-between gap-3"><H2>Menu</H2>{editing !== "new" && <Button onClick={() => setEditing("new")}>Add item</Button>}</div>
       {editing === "new" && <ItemForm vendorId={vendorId} onDone={close} />}
       <Problem>{error ?? act.error}</Problem>
-      <ul className="divide-y divide-sand">
+      <ul className="divide-y divide-lilac">
         {data?.map((i) => editing === i.id ? <li key={i.id} className="py-3"><ItemForm vendorId={vendorId} item={i} onDone={close} /></li> : (
           <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
             <FoodPic path={i.image_path} art={i.art} alt="" className="size-14 flex-none rounded-xl" />
@@ -230,7 +230,7 @@ function ItemForm({ vendorId, item, onDone }: { vendorId: string; item?: MenuIte
   const [file, setFile] = useState<File | null>(null);
   const { busy, error, run } = useAction();
   return (
-    <form className="grid gap-3 rounded-2xl bg-cream p-4" onSubmit={(e) => {
+    <form className="grid gap-3 rounded-2xl bg-ivory p-4" onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
         const row = {
@@ -263,7 +263,7 @@ function RidersTab({ vendorId, riders, reload }: { vendorId: string; riders?: Pe
     <Card className="grid gap-4">
       <H2>Your riders</H2>
       {riders?.length === 0 && <p>No riders yet. Add the first one below.</p>}
-      <ul className="divide-y divide-sand">
+      <ul className="divide-y divide-lilac">
         {riders?.map((r) => (
           <li key={r.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0"><p className="font-semibold">{r.full_name} · {r.phone}</p><p className="break-all text-sm">{r.email} · {r.id ? "Ready" : "Hasn't signed in yet"}</p></div>
@@ -272,7 +272,7 @@ function RidersTab({ vendorId, riders, reload }: { vendorId: string; riders?: Pe
         ))}
       </ul>
       <Problem>{remove.error}</Problem>
-      <form className="grid gap-3 rounded-2xl bg-cream p-4" onSubmit={(e) => {
+      <form className="grid gap-3 rounded-2xl bg-ivory p-4" onSubmit={(e) => {
         e.preventDefault();
         void add.run(async () => {
           await rpc("add_staff", { p_email: f.email, p_role: "RIDER", p_vendor: vendorId, p_name: f.name, p_phone: f.phone });
@@ -307,7 +307,7 @@ function MoneyTab({ vendorId, refunds, reload }: { vendorId: string; refunds: Or
         <Field label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         <Problem>{error}</Problem>
         {data?.length === 0 && <p>No deliveries on this day.</p>}
-        <ul className="divide-y divide-sand">
+        <ul className="divide-y divide-lilac">
           {data?.map((r) => <li key={r.rider_id} className="flex justify-between gap-3 py-2.5"><span>{r.rider_name}, {r.deliveries} delivered</span><strong>{rupees(r.cash_paise)}</strong></li>)}
         </ul>
       </Card>
@@ -319,7 +319,7 @@ function RefundRow({ o, reload }: { o: Order; reload: () => void }) {
   const [ref, setRef] = useState("");
   const { busy, error, run } = useAction();
   return (
-    <form className="grid gap-2 rounded-2xl bg-cream p-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await rpc("mark_refunded", { p_order: o.id, p_ref: ref }); reload(); }); }}>
+    <form className="grid gap-2 rounded-2xl bg-ivory p-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await rpc("mark_refunded", { p_order: o.id, p_ref: ref }); reload(); }); }}>
       <p className="font-semibold">{o.order_code} · {rupees(o.total_paise)} to {o.customer_name}, {o.customer_phone}</p>
       <p className="text-sm">{o.payment_status === "CLAIMED" ? `First check that ref ${o.upi_ref} reached you.` : `You confirmed this payment, ref ${o.upi_ref}.`} {o.end_reason}</p>
       <Field label="Refund reference number" value={ref} onChange={(e) => setRef(e.target.value)} minLength={4} maxLength={40} required />

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Order food from campus kitchens in Pilani and follow it to your hostel.",
 };
 
-export const viewport: Viewport = { themeColor: "#c92a1b" };
+export const viewport: Viewport = { themeColor: "#00105b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
