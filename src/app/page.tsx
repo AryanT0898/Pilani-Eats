@@ -43,7 +43,7 @@ export default function Landing() {
         </ul>
         <div className="mt-4 empty:hidden [&>p]:bg-ivory [&>p]:text-navy"><Problem>{error ?? sessionError ?? (isConfigured ? null : "The database isn't connected yet.")}</Problem></div>
       </div>
-      <div className="relative min-h-52 flex-1"><PilaniScene className="absolute inset-x-0 bottom-0 size-full lg:aspect-video lg:h-auto lg:max-h-full" /></div>
+      <div className="relative min-h-[max(13rem,56vw)] flex-1 lg:min-h-0"><PilaniScene className="absolute inset-x-0 bottom-0 size-full lg:aspect-video lg:h-auto lg:max-h-full" /></div>
     </main>
   );
 }
