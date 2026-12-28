@@ -6,13 +6,14 @@ import { useState } from "react";
 import { PinPicker } from "@/components/LiveMap";
 import { PhoneForm } from "@/components/PhoneForm";
 import { btn, Button, Card, Check, Field, H2, inputLook, Only, Page, Problem, VegMark } from "@/components/ui";
-import { cartTotal, clearCart, setQty, useCart } from "@/lib/cart";
+import { clearCart, setQty, useCart } from "@/lib/cart";
 import type { Point } from "@/lib/geo";
-import { useAction, useLoad } from "@/lib/hooks";
+import { useAction, useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
+import { isTakingOrders } from "@/lib/order-state";
 import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
-import type { Address, PayMethod, Place, Vendor } from "@/lib/types";
+import type { Address, MenuItem, PayMethod, Place, Vendor } from "@/lib/types";
 
 export default function CheckoutPage() {
   const cart = useCart();
@@ -35,24 +36,33 @@ function Checkout() {
   const [remember, setRemember] = useState(false);
   const [chosen, setChosen] = useState<PayMethod | null>(null);
   const order = useAction();
+  const clock = useNow(30000);
 
   const vendorId = cart?.vendorId;
-  const { data, error } = useLoad(vendorId ? `checkout-${vendorId}` : null, async () => {
-    const [vendor, places, addresses] = await Promise.all([
+  const { data, error, reload } = useLoad(vendorId ? `checkout-${vendorId}` : null, async () => {
+    const [vendor, places, addresses, items] = await Promise.all([
       supabase.from("vendors").select("*").eq("id", vendorId!).single(),
       supabase.from("campus_locations").select("*").eq("is_active", true).order("name"),
       supabase.from("addresses").select("*").order("created_at"),
+      supabase.from("menu_items").select("id, price_paise, is_available").eq("vendor_id", vendorId!).eq("is_deleted", false),
     ]);
-    return { vendor: must(vendor) as Vendor, places: must(places) as Place[], addresses: must(addresses) as Address[] };
-  });
+    return { vendor: must(vendor) as Vendor, places: must(places) as Place[], addresses: must(addresses) as Address[], items: must(items) as Pick<MenuItem, "id" | "price_paise" | "is_available">[] };
+  }, { everyMs: 20000 });
 
   if (!cart) return null;
   if (!canOrder) return <Card><p>Only BITS Pilani student emails can place orders. You&apos;re signed in as {profile?.email}.</p></Card>;
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading…</p>;
 
-  const { vendor, places, addresses } = data;
-  const method = chosen ?? (vendor.razorpay_mode ? "RAZORPAY" : vendor.allow_upi ? "UPI" : "CASH");
-  const subtotal = cartTotal(cart);
+  const { vendor, places, addresses, items } = data;
+  // The cart may be days old, so prices and stock always come from the menu.
+  const lines = cart.lines.map((l) => {
+    const now = items.find((i) => i.id === l.id);
+    return { ...l, price: now?.price_paise ?? l.pricePaise, gone: !now?.is_available };
+  });
+  const taking = isTakingOrders(vendor, clock);
+  const blocked = !taking ? `${vendor.name} is not taking orders right now.` : lines.some((l) => l.gone) ? "Something in your cart is sold out. Remove it to continue." : null;
+  const method = chosen ?? (vendor.razorpay_mode === "live" ? "RAZORPAY" : vendor.allow_upi ? "UPI" : "CASH");
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
   const short = vendor.min_order_paise - subtotal;
 
   const choose = (p: Place | null, at?: Address) => {
@@ -65,7 +75,9 @@ function Checkout() {
   const submit = () => order.run(async () => {
     if (!place || !pin) throw new Error("Choose where to deliver.");
     if (!detail.trim()) throw new Error("Add your room number or a landmark.");
+    reload();
     const id = await rpc<string>("place_order", {
+      p_expected: subtotal + vendor.delivery_fee_paise,
       p_vendor: cart.vendorId, p_items: cart.lines.map((l) => ({ id: l.id, qty: l.qty })), p_method: method,
       p_location: place.id, p_detail: detail, p_lat: pin.lat, p_lng: pin.lng, p_note: note, p_key: cart.key,
     });
@@ -80,11 +92,11 @@ function Checkout() {
       <Card>
         <H2>{vendor.name}</H2>
         <ul className="divide-y divide-lilac">
-          {cart.lines.map((l) => (
+          {lines.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center gap-3 py-2.5">
               <VegMark veg={l.isVeg} />
-              <span className="min-w-28 flex-1">{l.qty} × {l.name}</span>
-              <span className="ml-auto font-medium">{rupees(l.pricePaise * l.qty)}</span>
+              <span className="min-w-28 flex-1">{l.qty} × {l.name}{l.gone ? <strong> · Sold out</strong> : l.price !== l.pricePaise && <span className="text-sm text-iris"> · price changed</span>}</span>
+              <span className="ml-auto font-medium">{rupees(l.price * l.qty)}</span>
               <button type="button" className="min-h-11 px-1 font-semibold text-iris underline" aria-label={`Remove ${l.name}`}
                 onClick={() => setQty({ id: cart.vendorId, name: cart.vendorName }, { id: l.id, name: l.name, price_paise: l.pricePaise, is_veg: l.isVeg }, 0)}>Remove</button>
             </li>
@@ -142,8 +154,8 @@ function Checkout() {
           <dt className="text-xl font-bold">Total</dt><dd className="text-xl font-bold">{rupees(subtotal + vendor.delivery_fee_paise)}</dd>
         </dl>
         {short > 0 && <p className="font-semibold">Add {rupees(short)} more to reach the minimum order.</p>}
-        <Problem>{order.error}</Problem>
-        <Button disabled={order.busy || short > 0 || !profile?.phone} onClick={submit}>
+        <Problem>{order.error ?? blocked}</Problem>
+        <Button disabled={order.busy || Boolean(blocked) || short > 0 || !profile?.phone} onClick={submit}>
           {order.busy ? "Placing order…" : method === "CASH" ? "Place order" : "Continue to payment"}
         </Button>
       </Card>

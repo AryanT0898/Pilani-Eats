@@ -43,6 +43,7 @@ beforeEach(async () => {
   await d.sql("delete from orders");
   await d.sql("delete from extensions.calls");
   await d.sql("delete from extensions.replies");
+  await d.sql("update menu_items set is_available = true");
   await d.sql("update vendors set is_open = true, delivery_fee_paise = 2000");
   await reply("/orders?count=1", 200, {});
   await reply("/orders", 200, { id: "order_1" });
@@ -94,6 +95,11 @@ describe("paying with razorpay", () => {
     expect(await check(id)).toBe(true);
     expect((await get(id)).status).toBe("ACCEPTED");
   });
+  it("won't start a payment for sold-out food", async () => {
+    const id = await place();
+    await d.as(owner, "update menu_items set is_available = false where id = $1", [item]);
+    await expect(start(id)).rejects.toThrow(/just sold out/);
+  });
   it("collects a payment that is only reserved", async () => {
     const id = await place();
     await start(id);
@@ -116,9 +122,9 @@ describe("paying with razorpay", () => {
     await d.sql("update private.razorpay_orders set checked_at = now() - interval '1 hour'");
     await d.sql("select private.razorpay_sweep()");
     expect((await get(id)).status).toBe("PLACED");
-    await d.sql("update orders set accept_by = now() - interval '1 second'");
-    await d.sql("select private.expire_orders()");
-    expect(await get(id)).toMatchObject({ status: "EXPIRED", refund_status: "DUE" });
+    expect((await d.sql("select is_test from orders where id = $1", [id]))[0].is_test).toBe(true);
+    await d.as(asha, "select cancel_order($1)", [id]);
+    expect(await get(id)).toMatchObject({ status: "CANCELLED", refund_status: "DUE" });
 
     await d.sql("delete from orders");
     const late = await place();
@@ -134,7 +140,7 @@ describe("paying with razorpay", () => {
     await payments(good);
     await check(id);
     await expect(d.as(owner, "select razorpay_refund($1)", [id])).rejects.toThrow(/No refund/);
-    await d.as(owner, "select owner_set_status($1, 'REJECTED', 'Out of gas')", [id]);
+    await d.as(owner, "select reject_sold_out($1, $2::uuid[])", [id, [item]]);
     for (const u of [other, asha]) await expect(d.as(u, "select razorpay_refund($1)", [id])).rejects.toThrow(/No refund/);
     await reply("/payments/pay_1/refund", 400, { error: { description: "Not enough balance" } });
     await expect(d.as(owner, "select razorpay_refund($1)", [id])).rejects.toThrow(/Not enough balance/);

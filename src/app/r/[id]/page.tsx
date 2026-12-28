@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { btn, Button, Card, Check, FoodPic, H2, Page, Problem, VegMark } from "@/components/ui";
-import { cartCount, cartTotal, setQty, useCart } from "@/lib/cart";
+import { cartCount, setQty, useCart } from "@/lib/cart";
 import { useAction, useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
 import { isTakingOrders, stars } from "@/lib/order-state";
@@ -36,6 +36,7 @@ export default function Restaurant() {
   const shown = items.filter((i) => !vegOnly || i.is_veg);
   const qtyOf = (item: string) => (cart?.vendorId === id ? cart.lines.find((l) => l.id === item)?.qty ?? 0 : 0);
 
+  const total = cart?.lines.reduce((sum, l) => sum + (items.find((i) => i.id === l.id)?.price_paise ?? l.pricePaise) * l.qty, 0) ?? 0;
   const change = (item: MenuItem, qty: number) => {
     if (cart && cart.vendorId !== id && !confirm(`Your cart has food from ${cart.vendorName}. Empty it and start here?`)) return;
     setQty(vendor, item, qty);
@@ -86,7 +87,7 @@ export default function Restaurant() {
       {cart && cart.vendorId === id && (
         <div className="fixed inset-x-0 bottom-0 z-10 bg-navy pt-3 pr-[max(16px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] text-ivory">
           <div className="mx-auto flex max-w-[77.5rem] items-center justify-between gap-4">
-            <p className="font-semibold">{cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} · {rupees(cartTotal(cart))}</p>
+            <p className="font-semibold">{cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} · {rupees(total)}</p>
             <Link href="/checkout" className={btn()}>View cart</Link>
           </div>
         </div>

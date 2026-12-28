@@ -8,7 +8,7 @@ import { rupees } from "@/lib/money";
 import { clock, paymentText, statusText, todayIST } from "@/lib/order-state";
 import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
-import type { Invite, Order, Place, Ticket, Vendor } from "@/lib/types";
+import type { Invite, Order, Place, Profile, Ticket, Vendor } from "@/lib/types";
 
 const tabs = [["shops", "Shops"], ["orders", "Orders"], ["help", "Help tickets"], ["totals", "Daily totals"], ["people", "Staff"], ["places", "Places"]] as const;
 
@@ -74,21 +74,48 @@ function Shops() {
 }
 
 function Orders() {
-  const { data, error } = useLoad("admin-orders", async () => must(await supabase.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(100)) as Order[], { everyMs: 15000, live: true });
+  const act = useAction();
+  const { data, error, reload } = useLoad("admin-orders", async () => {
+    const [orders, blocked] = await Promise.all([
+      supabase.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(100),
+      supabase.from("profiles").select("*").eq("is_blocked", true).order("full_name"),
+    ]);
+    return { orders: must(orders) as Order[], blocked: must(blocked) as Profile[] };
+  }, { everyMs: 15000, live: true });
+  const block = (id: string, name: string, on: boolean) =>
+    (!on || confirm(`Stop ${name} from placing orders?`)) && act.run(async () => { await rpc("admin_set_blocked", { p_user: id, p_blocked: on }); reload(); });
   return (
-    <Card>
-      <H2>Last 100 orders</H2>
-      <Problem>{error}</Problem>
-      {data?.length === 0 && <p>No orders yet.</p>}
-      <ul className="divide-y divide-lilac">
-        {data?.map((o) => (
-          <li key={o.id} className={`py-2.5 ${o.refund_status === "DUE" ? "bg-lilac px-3" : ""}`}>
-            <p className="flex justify-between gap-3 font-semibold"><span>{o.order_code} · {o.vendor_name} · {statusText[o.status]}</span><span>{rupees(o.total_paise)}</span></p>
-            <p className="text-sm">{clock(o.created_at)} · {o.customer_name}, {o.customer_phone} · {paymentText(o)}{o.end_reason && ` · ${o.end_reason}`}</p>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <>
+      {Boolean(data?.blocked.length) && (
+        <Card className="grid gap-3">
+          <H2>Blocked from ordering</H2>
+          <ul className="divide-y divide-lilac">
+            {data!.blocked.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <p className="min-w-0">{p.full_name}, {p.email}</p>
+                <Button look="plain" disabled={act.busy} onClick={() => block(p.id, p.full_name, false)}>Unblock</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <Card>
+        <H2>Last 100 orders</H2>
+        <Problem>{error ?? act.error}</Problem>
+        {data?.orders.length === 0 && <p>No orders yet.</p>}
+        <ul className="divide-y divide-lilac">
+          {data?.orders.map((o) => (
+            <li key={o.id} className={`py-2.5 ${o.refund_status === "DUE" ? "bg-lilac px-3" : ""}`}>
+              <p className="flex justify-between gap-3 font-semibold"><span>{o.order_code} · {o.vendor_name} · {statusText[o.status]}</span><span>{rupees(o.total_paise)}</span></p>
+              <p className="text-sm">{clock(o.created_at)} · {o.customer_name}, {o.customer_phone} · {paymentText(o)}{o.end_reason && ` · ${o.end_reason}`}</p>
+              {!data.blocked.some((p) => p.id === o.user_id) && (
+                <button type="button" className="min-h-11 text-sm font-semibold text-iris underline" disabled={act.busy} onClick={() => block(o.user_id, o.customer_name, true)}>Block this student</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
   );
 }
 

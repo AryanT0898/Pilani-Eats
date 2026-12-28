@@ -40,7 +40,6 @@ function subscribe(f: () => void) {
 
 export const useCart = () => useSyncExternalStore(subscribe, read, () => null);
 export const clearCart = () => write(null);
-export const cartTotal = (c: Cart) => c.lines.reduce((sum, l) => sum + l.pricePaise * l.qty, 0);
 export const cartCount = (c: Cart | null) => c?.lines.reduce((sum, l) => sum + l.qty, 0) ?? 0;
 
 /** Set how many of an item are in the cart. Starting at another restaurant replaces the cart. */

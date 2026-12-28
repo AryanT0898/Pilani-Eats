@@ -30,11 +30,13 @@ function OrderView() {
       supabase.from("ratings").select("menu_item_id, stars").eq("order_id", id),
     ]);
     if (!must(order)) throw new Error("Order not found.");
-    return { o: order.data as Order, pin: secret.data?.pin as string | undefined, ratings: must(ratings) as { menu_item_id: string; stars: number }[] };
+    const waiting = (order.data as Order).status === "AWAITING_PAYMENT";
+    const stop = waiting ? await rpc<string | null>("why_not_pay", { p_order: id }) : null;
+    return { stop, o: order.data as Order, pin: secret.data?.pin as string | undefined, ratings: must(ratings) as { menu_item_id: string; stars: number }[] };
   }, { everyMs: 10000, live: true });
 
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading…</p>;
-  const { o, pin, ratings } = data;
+  const { o, pin, ratings, stop } = data;
   const at = journey.indexOf(o.status);
 
   return (
@@ -57,7 +59,7 @@ function OrderView() {
             ))}
           </ol>
         )}
-        {o.status === "PLACED" && o.accept_by && <Countdown to={o.accept_by} text="The restaurant has this long to accept" />}
+        {o.status === "PLACED" && <p>The restaurant has been alerted. You can cancel until it accepts.</p>}
         {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. {o.payment_method === "RAZORPAY" ? "The restaurant sends it back through Razorpay." : "The restaurant sends it back to your UPI after checking your payment."} If it doesn&apos;t arrive, use the help form below.</p>}
         {o.refund_status === "DONE" && <p className="font-semibold">Refund sent. Reference {o.refund_ref}</p>}
         {(o.status === "AWAITING_PAYMENT" || o.status === "PLACED") && (
@@ -67,7 +69,13 @@ function OrderView() {
         <Problem>{cancel.error}</Problem>
       </Card>
 
-      {o.status === "AWAITING_PAYMENT" && (o.payment_method === "RAZORPAY" ? <PayByRazorpay o={o} onDone={reload} /> : <PayByUpi o={o} onDone={reload} />)}
+      {o.status === "AWAITING_PAYMENT" && stop && (
+        <Card className="grid gap-3">
+          <p className="font-semibold">{stop} Please don&apos;t pay for this order. Cancel it and choose something else.</p>
+          {o.payment_method === "UPI" && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">I already paid</summary><RefForm id={o.id} onDone={reload} /></details>}
+        </Card>
+      )}
+      {o.status === "AWAITING_PAYMENT" && !stop && (o.payment_method === "RAZORPAY" ? <PayByRazorpay o={o} onDone={reload} /> : <PayByUpi o={o} onDone={reload} />)}
       {["EXPIRED", "CANCELLED"].includes(o.status) && o.payment_method === "UPI" && o.payment_status === "UNPAID" && (
         <Card className="grid gap-3"><p className="font-semibold">Did you pay already? Enter the reference so the restaurant can refund you.</p><RefForm id={o.id} onDone={reload} /></Card>
       )}

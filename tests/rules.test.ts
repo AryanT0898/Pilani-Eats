@@ -91,6 +91,50 @@ describe("accounts", () => {
   });
 });
 
+describe("misuse", () => {
+  it("never lets a shop change or read a student's details", async () => {
+    const row = async () => (await d.sql("select full_name, phone from profiles where id=$1", [ravi]))[0];
+    const before = await row();
+    await d.as(owner, "select add_staff('f20260002@pilani.bits-pilani.ac.in', 'RIDER', $1, 'Hacked', '9999999999')", [shop]);
+    expect(await row()).toEqual(before);
+    expect(await d.as(owner, "select phone from profiles where id=$1", [ravi])).toHaveLength(0);
+    const id = await place(asha);
+    await move(owner, id, "ACCEPTED");
+    await d.as(owner, "select assign_rider($1, $2)", [id, ravi]);
+    expect(await get(id)).toMatchObject({ rider_name: "Hacked", rider_phone: "9999999999" });
+    await move(owner, id, "CANCELLED", "Test over");
+    await d.as(owner, "select remove_staff('f20260002@pilani.bits-pilani.ac.in')");
+    expect(await row()).toEqual(before);
+  });
+  it("slows down prank orders", async () => {
+    for (let i = 0; i < 3; i++) await d.as(asha, "select cancel_order($1)", [await place(asha)]);
+    await expect(place(asha)).rejects.toThrow(/cancelled 3 orders/);
+    await place(ravi);
+    await d.sql("delete from orders");
+    for (const ref of ["100000000001", "100000000002", "100000000003"]) {
+      const id = await place(asha, "UPI");
+      await d.as(asha, "select submit_upi_ref($1, $2)", [id, ref]);
+      await move(owner, id, "REJECTED", null, false);
+    }
+    await expect(place(asha, "UPI")).rejects.toThrow(/could not find 3/);
+    await place(asha);
+  });
+  it("lets only the admin block a student", async () => {
+    for (const u of [asha, owner]) await expect(d.as(u, "select admin_set_blocked($1, true)", [ravi])).rejects.toThrow(/Admins/);
+    await d.as(admin, "select admin_set_blocked($1, true)", [ravi]);
+    await expect(place(ravi)).rejects.toThrow(/contact the admin/);
+    await d.as(admin, "select admin_set_blocked($1, false)", [ravi]);
+    await place(ravi);
+  });
+  it("refuses a total the student wasn't shown", async () => {
+    const total = items[0].price_paise * 2 + 2000;
+    const go = (expected: number) => d.as(asha, "select place_order($1,$2,'CASH',$3,'R',$4,$5,'',$6,$7)",
+      [shop, JSON.stringify([{ id: items[0].id, qty: 2 }]), loc.id, loc.lat, loc.lng, randomUUID(), expected]);
+    await expect(go(total - 100)).rejects.toThrow(/price has changed/);
+    await go(total);
+  });
+});
+
 describe("placing an order", () => {
   it("calculates the total itself and copies prices", async () => {
     const id = await place(asha);
@@ -199,8 +243,8 @@ describe("the journey of an order", () => {
     await move(owner, unpaid, "REJECTED", "Payment not received", false);
     expect(await get(unpaid)).toMatchObject({ payment_status: "NOT_RECEIVED", refund_status: "NONE" });
     const paid = await claim("222222222222");
-    await expect(move(owner, paid, "REJECTED")).rejects.toThrow(/reason/);
-    await move(owner, paid, "REJECTED", "Kitchen closed");
+    await d.as(owner, "select reject_sold_out($1, $2::uuid[])", [paid, [items[0].id]]);
+    await d.sql("update menu_items set is_available = true");
     expect((await get(paid)).refund_status).toBe("DUE");
     await expect(d.as(owner2, "select mark_refunded($1, '333344445555')", [paid])).rejects.toThrow(/No refund/);
     await d.as(owner, "select mark_refunded($1, '333344445555')", [paid]);
@@ -213,21 +257,69 @@ describe("the journey of an order", () => {
     await d.as(asha, "select cancel_order($1)", [mine]);
     expect((await get(mine)).refund_status).toBe("DUE");
   });
-  it("expires after 5 minutes, or 15 without payment", async () => {
+  it("never times out a placed order, only an unpaid one", async () => {
     const cash = await place(asha);
     const claimed = await place(asha, "UPI");
     await d.as(asha, "select submit_upi_ref($1, '666666666666')", [claimed]);
     const unpaid = await place(asha, "UPI");
+    await d.sql("update orders set created_at = now() - interval '3 hours', placed_at = placed_at - interval '3 hours', pay_by = now() - interval '1 second'");
     await d.sql("select private.expire_orders()");
-    expect((await get(cash)).status).toBe("PLACED");
-    await d.sql("update orders set accept_by = now() - interval '1 second', pay_by = now() - interval '1 second'");
-    await expect(move(owner, cash, "ACCEPTED")).rejects.toThrow(/5 minutes/);
-    await d.sql("select private.expire_orders()");
-    expect(await get(cash)).toMatchObject({ status: "EXPIRED", refund_status: "NONE" });
-    expect(await get(claimed)).toMatchObject({ status: "EXPIRED", refund_status: "DUE" });
+    expect((await get(claimed)).status).toBe("PLACED");
     expect(await get(unpaid)).toMatchObject({ status: "EXPIRED", refund_status: "NONE" });
+    await move(owner, cash, "ACCEPTED");
     await d.as(asha, "select submit_upi_ref($1, '777777777777')", [unpaid]);
     expect(await get(unpaid)).toMatchObject({ status: "EXPIRED", refund_status: "DUE" });
+  });
+  it("lets the shop reject only sold-out food, and updates its menu", async () => {
+    const id = await place(asha, "UPI");
+    await d.as(asha, "select submit_upi_ref($1, '888888888888')", [id]);
+    const reject = (u: string, list: string[]) => d.as(u, "select reject_sold_out($1, $2::uuid[])", [id, list]);
+    await expect(move(owner, id, "REJECTED", "Too busy")).rejects.toThrow(/only if something in it is sold out/);
+    await expect(reject(owner2, [items[0].id])).rejects.toThrow(/not found/);
+    await expect(reject(asha, [items[0].id])).rejects.toThrow(/not found/);
+    await expect(reject(owner, [items[1].id])).rejects.toThrow(/Choose what/);
+    await reject(owner, [items[0].id]);
+    expect(await get(id)).toMatchObject({ status: "REJECTED", refund_status: "DUE", end_reason: `Sold out: ${items[0].name}` });
+    await expect(place(ravi)).rejects.toThrow(/sold out/);
+    await expect(reject(owner, [items[0].id])).rejects.toThrow(/already been answered/);
+    await d.sql("update menu_items set is_available = true");
+    const cash = await place(ravi);
+    await expect(move(owner, cash, "REJECTED", "No", false)).rejects.toThrow(/only if something/);
+  });
+  it("can end a delivery when the student doesn't turn up", async () => {
+    const id = await outForDelivery("UPI");
+    await expect(move(owner2, id, "CANCELLED", "No show")).rejects.toThrow(/not found/);
+    await expect(move(owner, id, "CANCELLED")).rejects.toThrow(/reason/);
+    await move(owner, id, "CANCELLED", "Student did not answer");
+    expect(await get(id)).toMatchObject({ status: "CANCELLED", refund_status: "DUE" });
+    await expect(finish(rider, id, await pinOf(id))).rejects.toThrow(/not out for delivery/);
+    const cash = await outForDelivery();
+    await move(admin, cash, "CANCELLED", "No show");
+    expect((await get(cash)).refund_status).toBe("NONE");
+  });
+  it("closes a refund only when the claimed money never came", async () => {
+    const id = await place(asha, "UPI");
+    await d.as(asha, "select submit_upi_ref($1, '999999999999')", [id]);
+    await d.as(asha, "select cancel_order($1)", [id]);
+    for (const u of [owner2, asha]) await expect(d.as(u, "select dismiss_refund($1)", [id])).rejects.toThrow();
+    await d.as(owner, "select dismiss_refund($1)", [id]);
+    expect(await get(id)).toMatchObject({ payment_status: "NOT_RECEIVED", refund_status: "NONE" });
+    const real = await outForDelivery("UPI");
+    await move(owner, real, "CANCELLED", "No show");
+    await expect(d.as(owner, "select dismiss_refund($1)", [real])).rejects.toThrow(/already confirmed/);
+  });
+  it("warns before paying for sold-out food or a paused shop", async () => {
+    const id = await place(asha, "UPI");
+    const why = async (u = asha) => (await d.as<{ r: string | null }>(u, "select why_not_pay($1) r", [id]))[0].r;
+    expect(await why()).toBeNull();
+    await expect(why(ravi)).rejects.toThrow(/not found/);
+    await d.as(owner, "update menu_items set is_available = false where id = $1", [items[0].id]);
+    expect(await why()).toMatch(/just sold out/);
+    await d.as(owner, "update menu_items set is_available = true where id = $1", [items[0].id]);
+    await expect(d.as(owner2, "select pause_shop($1)", [shop])).rejects.toThrow(/Not your/);
+    await d.as(owner, "select pause_shop($1)", [shop]);
+    expect(await why()).toMatch(/stopped taking orders/);
+    await expect(place(ravi)).rejects.toThrow(/not taking orders/);
   });
   it("lets a student cancel only before the shop accepts", async () => {
     const id = await place(asha);
@@ -270,7 +362,9 @@ describe("privacy", () => {
     expect(await d.as(asha, "select * from profiles")).toHaveLength(1);
     expect(await d.as(asha, "select * from staff_invites")).toHaveLength(0);
     const seen = await d.as<{ email: string }>(owner, "select email from profiles order by email");
-    expect(seen.map((p) => p.email)).toEqual(["owner@gmail.com", "rider@gmail.com"]);
+    expect(seen.map((p) => p.email)).toEqual(["owner@gmail.com"]);
+    expect(await d.as(owner, "select * from shop_riders($1)", [shop])).toEqual([{ id: rider, email: "rider@gmail.com" }]);
+    await expect(d.as(owner2, "select * from shop_riders($1)", [shop])).rejects.toThrow(/Not your/);
   });
   it("shows a UPI ID only while paying that shop", async () => {
     expect(await d.as(asha, "select * from vendor_payment")).toHaveLength(0);

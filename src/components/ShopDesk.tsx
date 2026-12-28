@@ -7,7 +7,7 @@ import { rupees } from "@/lib/money";
 import { clock, isTakingOrders, paymentText, statusText, todayIST } from "@/lib/order-state";
 import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
-import type { Invite, MenuItem, Order, Payment, Profile, Vendor } from "@/lib/types";
+import type { Invite, MenuItem, Order, Payment, Vendor } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
 import { TrackMap } from "./TrackMap";
 import { Button, Card, Check, Field, FoodPic, H2, inputLook, Problem, Tabs, VegMark } from "./ui";
@@ -36,14 +36,14 @@ export function ShopDesk({ vendorId }: { vendorId: string }) {
   const staff = useLoad(`staff-${vendorId}`, async () => {
     const [invites, people] = await Promise.all([
       supabase.from("staff_invites").select("*").eq("vendor_id", vendorId).eq("role", "RIDER").order("full_name"),
-      supabase.from("profiles").select("*").eq("vendor_id", vendorId).eq("role", "RIDER"),
+      rpc<{ id: string; email: string }[]>("shop_riders", { p_vendor: vendorId }),
     ]);
-    const ids = new Map((must(people) as Profile[]).map((p) => [p.email, p.id]));
+    const ids = new Map(people.map((p) => [p.email, p.id]));
     return (must(invites) as Invite[]).map((i): Person => ({ ...i, id: ids.get(i.email) ?? null }));
   }, { everyMs: 60000 });
 
-  const fresh = orders.data?.recent.filter((o) => o.status === "PLACED" && Date.parse(o.accept_by!) > now) ?? [];
-  const alarm = useAlarm(fresh.length > 0);
+  const fresh = orders.data?.recent.filter((o) => o.status === "PLACED") ?? [];
+  const alarm = useAlarm(fresh.length);
   const title = vendor?.name ?? "My shop";
   useEffect(() => {
     document.title = fresh.length ? `(${fresh.length}) New order!` : `${title} | Pilani Eats`;
@@ -66,11 +66,12 @@ export function ShopDesk({ vendorId }: { vendorId: string }) {
         <div className="flex flex-wrap gap-2">
           <Button look={vendor.is_open ? "plain" : "good"} disabled={act.busy} onClick={() => update({ is_open: !vendor.is_open, paused_until: null })}>{vendor.is_open ? "Close shop" : "Open shop"}</Button>
           {vendor.is_open && (taking
-            ? <Button look="quiet" disabled={act.busy} onClick={() => update({ paused_until: new Date(Date.now() + 15 * 60000).toISOString() })}>Pause for 15 minutes</Button>
+            ? <Button look="quiet" disabled={act.busy} onClick={() => act.run(async () => { await rpc("pause_shop", { p_vendor: vendorId }); reload(); })}>Pause for 15 minutes</Button>
             : <Button look="good" disabled={act.busy} onClick={() => update({ paused_until: null })}>Resume now</Button>)}
           {alarm.on ? <span className="flex min-h-11 items-center font-semibold text-navy">Order sound is on</span> : <Button onClick={alarm.turnOn}>Turn on order sound</Button>}
         </div>
-        <p className="text-sm">Keep this page open to hear new orders.</p>
+        <p className="text-sm">{alarm.on ? "Keep this page open and the screen on. A locked phone or another app stops the sound." : "Sound is off, so you could miss an order."}</p>
+        {fresh.length > 0 && !alarm.on && <Problem>{fresh.length === 1 ? "An order is" : `${fresh.length} orders are`} waiting and the sound is off.</Problem>}
         <Problem>{act.error ?? orders.error ?? staff.error}</Problem>
       </Card>
 
@@ -121,11 +122,12 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
     }
   });
   const to = (p_to: string, extra: Record<string, unknown> = {}) => call("owner_set_status", { p_to, ...extra });
-  const stop = (p_to: "REJECTED" | "CANCELLED") => {
+  const stop = () => {
     const p_reason = prompt("Why? The student will see this.")?.trim();
-    if (p_reason) void to(p_to, { p_reason });
+    if (p_reason) void to("CANCELLED", { p_reason });
   };
-  const left = o.accept_by ? Math.max(0, Math.ceil((Date.parse(o.accept_by) - now) / 1000)) : 0;
+  const [soldOut, setSoldOut] = useState<string[] | null>(null);
+  const waited = o.placed_at ? Math.max(0, Math.floor((now - Date.parse(o.placed_at)) / 60000)) : 0;
   const upi = o.payment_method === "UPI";
   const { profile } = useSession();
   const me = profile?.role === "ADMIN" ? profile : null;
@@ -134,7 +136,7 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
   return (
     <Card className={`grid gap-3 ${o.status === "PLACED" ? "outline-4 outline-iris" : ""}`}>
       <div className="flex items-start justify-between gap-3">
-        <div><H2>{o.order_code}</H2><p className="font-semibold">{statusText[o.status]}{o.status === "PLACED" && ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`}</p></div>
+        <div><H2>{o.order_code}</H2><p className="font-semibold">{statusText[o.status]}{o.status === "PLACED" && waited > 0 && ` · ${waited} min`}</p></div>
         <p className="font-display text-2xl font-bold">{rupees(o.total_paise)}</p>
       </div>
       <ul>{o.order_items.map((i) => <li key={i.id} className="flex items-center gap-2 text-lg"><VegMark veg={i.is_veg} /><strong className="flex-none">{i.quantity} ×</strong> {i.item_name_snapshot}</li>)}</ul>
@@ -148,12 +150,24 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
       {o.status === "PLACED" && (
         <>
           {upi && <p className="rounded-xl bg-lilac px-3 py-2">Open your UPI app and look for <strong>{rupees(o.total_paise)}</strong> with reference <strong className="break-all">{o.upi_ref}</strong>. Accept only if the money is there.</p>}
-          {o.payment_method === "RAZORPAY" && <p className="rounded-xl bg-lilac px-3 py-2 font-medium">Razorpay has confirmed this payment. Nothing to check.</p>}
+          {o.payment_method === "RAZORPAY" && <p className="rounded-xl bg-lilac px-3 py-2 font-medium">{o.is_test ? "Test payment: no real money was paid. Don't cook this order." : "Razorpay has confirmed this payment. Nothing to check."}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button look="good" disabled={busy || left === 0} onClick={() => to("ACCEPTED", { p_paid: upi || null })}>{upi ? "Money received, accept" : "Accept"}</Button>
-            {upi && <Button look="plain" disabled={busy} onClick={() => confirm("Reject because the money didn't arrive? No refund will be recorded.") && to("REJECTED", { p_reason: "Payment not received", p_paid: false })}>Money not received</Button>}
-            <Button look="plain" disabled={busy} onClick={() => stop("REJECTED")}>Reject</Button>
+            <Button look="good" disabled={busy} onClick={() => to("ACCEPTED", { p_paid: upi || null })}>{upi ? "Money received, accept" : "Accept"}</Button>
+            {upi && <Button look="plain" disabled={busy} onClick={() => confirm("Reject because the money didn't arrive? No refund will be recorded.") && to("REJECTED", { p_paid: false })}>Money not received</Button>}
+            {!soldOut && <Button look="plain" disabled={busy} onClick={() => setSoldOut(o.order_items.length === 1 ? [o.order_items[0].menu_item_id] : [])}>Sold out</Button>}
           </div>
+          {soldOut && (
+            <div className="grid gap-1 rounded-2xl bg-lilac p-4">
+              <p className="font-semibold">What is sold out?</p>
+              {o.order_items.map((i) => <Check key={i.id} label={i.item_name_snapshot} checked={soldOut.includes(i.menu_item_id)}
+                onChange={(e) => setSoldOut(e.target.checked ? [...soldOut, i.menu_item_id] : soldOut.filter((x) => x !== i.menu_item_id))} />)}
+              <p className="text-sm">This rejects the whole order and marks these items sold out on your menu.{o.payment_method !== "CASH" && " The refund then shows up in Money."}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button look="good" disabled={busy || !soldOut.length} onClick={() => call("reject_sold_out", { p_items: soldOut })}>Reject order</Button>
+                <Button look="plain" disabled={busy} onClick={() => setSoldOut(null)}>Go back</Button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -172,7 +186,8 @@ function OrderCard({ o, riders, now, reload }: { o: Order; riders: Person[]; now
       <div className="flex flex-wrap gap-2 empty:hidden">
         {o.status === "ACCEPTED" && <Button disabled={busy} onClick={() => to("PREPARING")}>Start cooking</Button>}
         {o.status === "PREPARING" && <Button disabled={busy || !o.rider_id} onClick={() => to("OUT_FOR_DELIVERY")}>Out for delivery</Button>}
-        {["ACCEPTED", "PREPARING"].includes(o.status) && <Button look="plain" disabled={busy} onClick={() => stop("CANCELLED")}>Cancel order</Button>}
+        {["ACCEPTED", "PREPARING"].includes(o.status) && <Button look="plain" disabled={busy} onClick={stop}>Cancel order</Button>}
+        {o.status === "OUT_FOR_DELIVERY" && <Button look="plain" disabled={busy} onClick={stop}>Couldn&apos;t deliver</Button>}
         {o.status === "OUT_FOR_DELIVERY" && <Button look="quiet" disabled={busy} onClick={() => confirm("Make a new PIN? Call the student first to check who has the food.") && call("reset_pin", {})}>Reset locked PIN</Button>}
       </div>
       {o.status === "OUT_FOR_DELIVERY" && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">Show rider on map</summary><LazyMap o={o} /></details>}
@@ -324,6 +339,7 @@ function RefundRow({ o, reload }: { o: Order; reload: () => void }) {
       <p className="font-semibold">{o.order_code} · {rupees(o.total_paise)} to {o.customer_name}, {o.customer_phone}</p>
       {o.razorpay_payment_id && <Button className="justify-self-start" disabled={busy} onClick={() => confirm(`Send ${rupees(o.total_paise)} back to ${o.customer_name} through Razorpay?`) && run(async () => { await rpc("razorpay_refund", { p_order: o.id }); reload(); })}>Refund with Razorpay</Button>}
       <p className="text-sm">{o.razorpay_payment_id ? `Paid with Razorpay, ${o.razorpay_payment_id}. Only fill this in if you already refunded it in Razorpay.` : o.payment_status === "CLAIMED" ? `First check that ref ${o.upi_ref} reached you.` : `You confirmed this payment, ref ${o.upi_ref}.`} {o.end_reason}</p>
+      {o.payment_status === "CLAIMED" && <Button look="plain" className="justify-self-start" disabled={busy} onClick={() => confirm(`Only if ${rupees(o.total_paise)} with reference ${o.upi_ref} never reached you. Close this refund?`) && run(async () => { await rpc("dismiss_refund", { p_order: o.id }); reload(); })}>Money never arrived</Button>}
       <Field label="Refund reference number" value={ref} onChange={(e) => setRef(e.target.value)} minLength={4} maxLength={40} required />
       <Problem>{error}</Problem>
       <Button type="submit" look="good" className="justify-self-start" disabled={busy}>I sent the refund</Button>

@@ -6,6 +6,7 @@ import { readPoint, type Point } from "./geo";
 import { supabase } from "./supabase";
 
 const SEND_EVERY_MS = 5000;
+const ASK_AGAIN_MS = 10000;
 export type LivePoint = Point & { receivedAt: number };
 
 /** One private channel per order. The database decides who may join and who may send. */
@@ -24,7 +25,7 @@ export function useRiderLocation(orderId: string | null) {
       channel = openTrack(orderId)
         .on("broadcast", { event: "pos" }, ({ payload }) => {
           const p = readPoint(payload);
-          if (p) setHeard({ orderId, point: { ...p, receivedAt: Date.now() } });
+          if (p) setHeard({ orderId, point: { lat: p.lat, lng: p.lng, receivedAt: Date.now() - p.age } });
         })
         .subscribe((s) => setFailed(s === "CHANNEL_ERROR" || s === "TIMED_OUT"));
     });
@@ -53,12 +54,14 @@ export function useShareLocation(ids: string, on: boolean) {
     }
     let stopped = false;
     let last: Point | null = null;
+    let lastAt = 0;
     let lock: WakeLockSentinel | null = null;
     const ready = new Set<RealtimeChannel>();
     const all: RealtimeChannel[] = [];
 
     const send = () => {
-      if (last) for (const c of ready) void c.send({ type: "broadcast", event: "pos", payload: last });
+      // The age travels along, so an old position is never shown as a fresh one.
+      if (last) for (const c of ready) void c.send({ type: "broadcast", event: "pos", payload: { ...last, age: Date.now() - lastAt } });
     };
     void supabase.realtime.setAuth().then(() => {
       if (stopped) return;
@@ -75,14 +78,18 @@ export function useShareLocation(ids: string, on: boolean) {
       }
     });
 
+    const gps = { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 };
+    const found = ({ coords }: GeolocationPosition) => {
+      if (stopped) return;
+      const first = !last;
+      last = { lat: coords.latitude, lng: coords.longitude };
+      lastAt = Date.now();
+      setMe(last);
+      setProblem(null);
+      if (first) send();
+    };
     const watch = navigator.geolocation.watchPosition(
-      ({ coords }) => {
-        const first = !last;
-        last = { lat: coords.latitude, lng: coords.longitude };
-        setMe(last);
-        setProblem(null);
-        if (first) send();
-      },
+      found,
       (e) => {
         last = null;
         setProblem(
@@ -91,9 +98,13 @@ export function useShareLocation(ids: string, on: boolean) {
             : "Can't find your location. Move to an open area and check that location is on.",
         );
       },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 },
+      gps,
     );
-    const timer = setInterval(send, SEND_EVERY_MS);
+    const timer = setInterval(() => {
+      send();
+      // Some phones report only movement, so ask again while the rider stands still.
+      if (last && Date.now() - lastAt > ASK_AGAIN_MS) navigator.geolocation.getCurrentPosition(found, () => {}, gps);
+    }, SEND_EVERY_MS);
 
     // Phones drop the "keep screen on" request whenever the page is hidden.
     const keepAwake = async () => {
@@ -116,6 +127,7 @@ export function useShareLocation(ids: string, on: boolean) {
       void lock?.release();
       all.forEach((c) => void supabase.removeChannel(c));
       setConnected(false);
+      setProblem(null);
     };
   }, [ids, on]);
 
