@@ -19,6 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${baloo.variable} ${hind.variable} antialiased`}>
       <body className="font-sans text-base">
         <SessionProvider>{children}</SessionProvider>
+        <footer className="px-5 pb-28 pt-6 text-center text-sm"><a href="/privacy" className="inline-block py-2 underline">Privacy</a></footer>
       </body>
     </html>
   );
