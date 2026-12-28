@@ -19,7 +19,7 @@ export default function CheckoutPage() {
   const cart = useCart();
   return (
     <Page title="Checkout" narrow>
-      {cart ? <Only><Checkout /></Only> : <Card className="grid justify-items-start gap-3"><p>Your cart is empty.</p><Link href="/" className={btn()}>Find food</Link></Card>}
+      {cart ? <Only><Checkout /></Only> : <Card className="grid justify-items-start gap-3"><p>Your cart is empty.</p><Link href="/food" className={btn()}>Find food</Link></Card>}
     </Page>
   );
 }

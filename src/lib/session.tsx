@@ -17,7 +17,7 @@ type Value = {
 const Ctx = createContext<Value>({ ready: false, userId: null, profile: null, canOrder: false, reload: () => {} });
 export const useSession = () => useContext(Ctx);
 
-export const homeFor = (role: Role) => ({ OWNER: "/owner", RIDER: "/rider", ADMIN: "/admin", USER: "/", GUEST: "/" })[role];
+export const homeFor = (role: Role) => ({ OWNER: "/owner", RIDER: "/rider", ADMIN: "/admin", USER: "/food", GUEST: "/" })[role];
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(isConfigured ? undefined : null);

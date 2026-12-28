@@ -19,7 +19,7 @@ function Orders() {
     must(await supabase.from("orders").select("*, order_items(*)").eq("user_id", userId!).order("created_at", { ascending: false }).limit(50)) as Order[],
     { everyMs: 30000, live: true });
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading…</p>;
-  if (!data.length) return <Card><p>No orders yet. <Link href="/" className="font-semibold text-iris underline">Find something to eat</Link></p></Card>;
+  if (!data.length) return <Card><p>No orders yet. <Link href="/food" className="font-semibold text-iris underline">Find something to eat</Link></p></Card>;
   return (
     <ul className="grid gap-4">
       {data.map((o) => (

@@ -1,131 +1,49 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { DishArt, type Dish } from "@/components/DishArt";
+import { useRouter } from "next/navigation";
 import { PilaniScene } from "@/components/PilaniScene";
-import { Button, FoodPic, Problem, TopBar } from "@/components/ui";
-import { useLoad, useNow } from "@/lib/hooks";
-import { rupees } from "@/lib/money";
-import { isTakingOrders, stars } from "@/lib/order-state";
-import { isConfigured, must, supabase } from "@/lib/supabase";
-import type { MenuItem, Vendor } from "@/lib/types";
+import { Problem } from "@/components/ui";
+import { useAction } from "@/lib/hooks";
+import { homeFor, signIn, useSession } from "@/lib/session";
+import { isConfigured } from "@/lib/supabase";
+import type { Role } from "@/lib/types";
 
-const cravings: [Dish, string][] = [
-  ["paratha", "Paratha"], ["dosa", "Dosa"], ["pizza", "Pizza"], ["burger", "Burger"],
-  ["noodles", "Noodles"], ["biryani", "Biryani"], ["roll", "Rolls"], ["chai", "Chai"],
+const choices: { role: Role; who: string; about: string; icon: string }[] = [
+  { role: "USER", who: "student", about: "Order food with your BITS email", icon: "M3 13 16 7l13 6-13 6ZM9 16v6q7 5 14 0v-6M29 13v8" },
+  { role: "ADMIN", who: "admin", about: "Look after every shop and order", icon: "M16 4l11 4v7q0 9-11 13Q5 24 5 15V8ZM11 16l4 4 7-8" },
+  { role: "RIDER", who: "rider", about: "Deliver orders and share your location", icon: "M4 23a4 4 0 1 0 8 0 4 4 0 1 0-8 0M21 23a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 23h7q1-7 5-8L21 7h-4M4 17h11M5 9h8v8H5Z" },
+  { role: "OWNER", who: "restaurant", about: "See and accept your shop's orders", icon: "M5 14v13h22V14M4 12l3-7h18l3 7q-3 5-6 0-3 5-6 0-3 5-6 0-3 5-6 0ZM13 27v-7h6v7" },
 ];
 
-/** Each restaurant keeps the same banner colour, always one from the site's palette. */
-const banner = (name: string) =>
-  ["bg-iris", "bg-lilac", "bg-navy"][[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3];
-
-export default function Home() {
-  const [query, setQuery] = useState("");
-  const [vegOnly, setVegOnly] = useState(false);
-  const [dish, setDish] = useState<Dish | null>(null);
-  const now = useNow(30000);
-
-  const { data, error } = useLoad(
-    isConfigured ? "home" : null,
-    async () => {
-      const [vendors, items] = await Promise.all([
-        supabase.from("vendors").select("*").eq("is_active", true).order("name"),
-        supabase.from("menu_items").select("vendor_id, name, category, art, is_veg").eq("is_deleted", false).eq("is_available", true),
-      ]);
-      return { vendors: must(vendors) as Vendor[], items: must(items) as Pick<MenuItem, "vendor_id" | "name" | "category" | "art" | "is_veg">[] };
-    },
-    { everyMs: 60000 },
-  );
-
-  const q = query.trim().toLowerCase();
-  const word = cravings.find(([d]) => d === dish)?.[1].replace(/s$/, "").toLowerCase();
-  const shown = (data?.vendors ?? [])
-    .map((v) => ({ v, open: isTakingOrders(v, now), items: data!.items.filter((i) => i.vendor_id === v.id) }))
-    .filter(({ v }) => !vegOnly || v.is_pure_veg)
-    .filter(({ items }) => !dish || items.some((i) => i.art === dish || i.name.toLowerCase().includes(word!)))
-    .filter(({ v, items }) => !q || [v.name, v.serves, ...items.flatMap((i) => [i.name, i.category])].join(" ").toLowerCase().includes(q))
-    .sort((a, b) => Number(b.open) - Number(a.open));
-
+/** The first page everyone sees: choose who you are, then sign in with Google. */
+export default function Landing() {
+  const router = useRouter();
+  const { ready, profile, error: sessionError } = useSession();
+  const { busy, error, run } = useAction();
   return (
-    <>
-      <TopBar />
-      <main>
-        <section className="bg-navy text-ivory md:grid md:grid-cols-[2fr_3fr] md:items-center">
-          <div className="pr-[max(16px,4vw,env(safe-area-inset-right))] pl-[max(16px,4vw,env(safe-area-inset-left))] pt-2 pb-5 md:py-10 md:pr-8 xl:pl-[max(4vw,calc((100vw-77.5rem)/2+4vw))]">
-            <h1 className="font-display text-[2.1rem] leading-[1.05] font-extrabold sm:text-5xl">Hot food, right to your hostel</h1>
-            <p className="mt-2 max-w-[24em] text-lg">Order from campus kitchens and watch your rider on the map.</p>
-          </div>
-          <PilaniScene className="block aspect-[16/9] w-full md:aspect-auto md:h-[clamp(18.75rem,34vw,26.875rem)]" />
-        </section>
-
-        <section aria-label="Find food" className="gutter mx-auto max-w-[77.5rem] pt-5">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <label htmlFor="search" className="sr-only">Search restaurants or dishes</label>
-            <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa, biryani, a restaurant…"
-              className="h-13 w-full min-w-0 flex-none rounded-full border-2 border-navy bg-ivory px-5 placeholder:text-iris sm:w-auto sm:flex-1" />
-            <button type="button" aria-pressed={vegOnly} onClick={() => setVegOnly((x) => !x)}
-              className={`flex h-13 items-center justify-center gap-2.5 rounded-full border-2 px-5 font-semibold ${vegOnly ? "border-navy bg-navy text-ivory" : "border-navy bg-ivory"}`}>
-              <span className="grid size-4.5 place-items-center border-2 border-veg bg-ivory"><span className="size-2 rounded-full bg-veg" /></span>
-              Pure veg only
-            </button>
-          </div>
-          <div className="-mx-4 mt-5 flex gap-1 overflow-x-auto px-4 pb-2 sm:justify-between" role="group" aria-label="Filter by dish">
-            {cravings.map(([d, label]) => (
-              <button key={d} type="button" aria-pressed={dish === d} onClick={() => setDish(dish === d ? null : d)}
-                className={`w-23 flex-none rounded-2xl px-2 pt-2 pb-1.5 text-center font-medium ${dish === d ? "bg-lilac" : "hover:bg-lilac"}`}>
-                <DishArt dish={d} className="mx-auto size-16" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[77.5rem] pt-6 pb-14">
-          <h2 id="kitchens" className="font-display text-3xl leading-tight font-bold">Restaurants</h2>
-          {!isConfigured && <Problem>The database isn&apos;t connected yet, so there are no restaurants to show.</Problem>}
-          <Problem>{error}</Problem>
-          {isConfigured && !data && !error && <p>Loading restaurants…</p>}
-          {data && <p className="text-iris" aria-live="polite">{shown.filter((s) => s.open).length} open now</p>}
-          {data && shown.length === 0 && (
-            <div className="mt-5 rounded-3xl bg-lilac p-8 text-center">
-              <p className="mb-4 font-display text-xl font-bold">Nothing matches that</p>
-              <Button onClick={() => { setQuery(""); setVegOnly(false); setDish(null); }}>Show all restaurants</Button>
-            </div>
-          )}
-          <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map(({ v, open, items }) => {
-              const second = items.find((i) => i.art && i.art !== v.art)?.art;
-              return (
-                <li key={v.id} className="min-w-0">
-                  <Link href={`/r/${v.id}`} className="block h-full overflow-hidden rounded-3xl bg-ivory ring-2 ring-lilac">
-                    <div className={`relative h-40 overflow-hidden ${open ? "" : "[&>img]:opacity-50 [&>svg]:opacity-50"} ${banner(v.name)}`}>
-                      <FoodPic path={v.image_path} art={v.art} alt="" className={v.image_path ? "h-full w-full" : "absolute -bottom-7 left-4 size-44"} />
-                      {!v.image_path && second && <DishArt dish={second} className="absolute -top-3 -right-5 size-36" />}
-                      {!open && <span className="absolute bottom-3 left-3 rounded-full bg-ivory px-3 py-1 font-semibold text-navy">{v.is_open ? "Paused for a bit" : "Closed"}</span>}
-                    </div>
-                    <div className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="min-w-0 font-display text-[1.35rem] leading-tight font-bold">{v.name}</h3>
-                        <span className="flex-none font-semibold">{stars(v)}</span>
-                      </div>
-                      <p className="text-iris">{v.serves}{v.is_pure_veg && " · Pure veg"}</p>
-                      <p className="mt-2 font-medium">{v.eta_min}–{v.eta_max} min · {v.delivery_fee_paise ? `${rupees(v.delivery_fee_paise)} delivery` : "Free delivery"}</p>
-                      <p className="text-sm text-iris">Minimum order {rupees(v.min_order_paise)}</p>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </main>
-      <footer className="bg-navy text-ivory">
-        <div className="gutter mx-auto max-w-[77.5rem] py-8">
-          <p className="font-display text-xl font-bold">Pilani Eats</p>
-          <p className="max-w-[60ch]">A student project in demo mode with made-up restaurants. Not an official BITS Pilani service.</p>
-        </div>
-      </footer>
-    </>
+    <main className="flex min-h-svh flex-col bg-navy lg:flex-row pt-[env(safe-area-inset-top)] text-ivory">
+      <div className="gutter mx-auto w-full max-w-[60rem] pt-8 pb-6 sm:pt-12 lg:my-auto lg:w-1/2 lg:max-w-[44rem] lg:py-10">
+        <h1 className="font-display text-5xl leading-none font-extrabold sm:text-6xl">Pilani Eats</h1>
+        <p className="mt-2 text-lg">Hot food from campus kitchens, right to your hostel.</p>
+        <ul className="mt-6 grid grid-cols-2 gap-3 max-[339px]:grid-cols-1 sm:gap-4">
+          {choices.map(({ role, who, about, icon }) => {
+            const mine = profile?.role === role;
+            return (
+              <li key={role} className="min-w-0">
+                <button type="button" disabled={!ready || busy || !isConfigured}
+                  onClick={() => (mine ? router.push(homeFor(role)) : run(() => signIn(homeFor(role))))}
+                  className="flex h-full w-full flex-col items-start gap-1 rounded-3xl bg-ivory p-4 text-left text-navy hover:bg-lilac sm:p-5">
+                  <svg viewBox="0 0 32 32" aria-hidden="true" className="mb-1 size-10 fill-none stroke-iris stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"><path d={icon} /></svg>
+                  <span className="font-display text-xl leading-tight font-bold sm:text-2xl">Sign in as {who}</span>
+                  <span className="max-w-full text-sm sm:text-base">{mine ? `Continue as ${profile.email}` : about}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 empty:hidden [&>p]:bg-ivory [&>p]:text-navy"><Problem>{error ?? sessionError ?? (isConfigured ? null : "The database isn't connected yet.")}</Problem></div>
+      </div>
+      <div className="relative min-h-52 flex-1"><PilaniScene className="absolute inset-x-0 bottom-0 size-full lg:aspect-video lg:h-auto lg:max-h-full" /></div>
+    </main>
   );
 }

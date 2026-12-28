@@ -95,12 +95,12 @@ export function TopBar() {
   return (
     <header className="bg-navy pt-[env(safe-area-inset-top)] text-ivory">
       <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-x-3 py-2">
-        <Link href="/" className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
+        <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
         <nav aria-label="Main" className="-mx-3 flex flex-wrap items-center">
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
           {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
           {profile && <Link href="/orders" className={link}>Orders</Link>}
-          {ready && <Link href={profile ? "/account" : "/login"} className={link}>{profile ? "Profile" : "Sign in"}</Link>}
+          {ready && <Link href={profile ? "/account" : "/"} className={link}>{profile ? "Profile" : "Sign in"}</Link>}
         </nav>
       </div>
     </header>
@@ -145,6 +145,11 @@ export function Only({ roles, children }: { roles?: Role[]; children: React.Reac
         <SignInButton next={typeof location === "undefined" ? undefined : location.pathname} />
       </Card>
     );
-  if (roles && !roles.includes(profile.role)) return <Card><p>This page isn&apos;t for your account ({profile.email}).</p></Card>;
+  if (roles && !roles.includes(profile.role)) return (
+      <Card className="grid justify-items-start gap-3">
+        <p>This page isn&apos;t for your account ({profile.email}).</p>
+        <Button look="plain" onClick={() => supabase.auth.signOut({ scope: "local" })}>Use another account</Button>
+      </Card>
+    );
   return <>{children}</>;
 }
