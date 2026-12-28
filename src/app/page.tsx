@@ -1,69 +1,127 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { DishArt, type Dish } from "@/components/DishArt";
+import { PilaniScene } from "@/components/PilaniScene";
+import { Button, FoodPic, Problem, TopBar } from "@/components/ui";
+import { useLoad, useNow } from "@/lib/hooks";
+import { rupees } from "@/lib/money";
+import { isTakingOrders, stars } from "@/lib/order-state";
+import { isConfigured, must, supabase } from "@/lib/supabase";
+import type { MenuItem, Vendor } from "@/lib/types";
+
+const cravings: [Dish, string][] = [
+  ["paratha", "Paratha"], ["dosa", "Dosa"], ["pizza", "Pizza"], ["burger", "Burger"],
+  ["noodles", "Noodles"], ["biryani", "Biryani"], ["roll", "Rolls"], ["chai", "Chai"],
+];
 
 export default function Home() {
+  const [query, setQuery] = useState("");
+  const [vegOnly, setVegOnly] = useState(false);
+  const [dish, setDish] = useState<Dish | null>(null);
+  const now = useNow(30000);
+
+  const { data, error } = useLoad(
+    isConfigured ? "home" : null,
+    async () => {
+      const [vendors, items] = await Promise.all([
+        supabase.from("vendors").select("*").eq("is_active", true).order("name"),
+        supabase.from("menu_items").select("vendor_id, name, category, art, is_veg").eq("is_deleted", false).eq("is_available", true),
+      ]);
+      return { vendors: must(vendors) as Vendor[], items: must(items) as Pick<MenuItem, "vendor_id" | "name" | "category" | "art" | "is_veg">[] };
+    },
+    { everyMs: 60000 },
+  );
+
+  const q = query.trim().toLowerCase();
+  const word = cravings.find(([d]) => d === dish)?.[1].replace(/s$/, "").toLowerCase();
+  const shown = (data?.vendors ?? [])
+    .map((v) => ({ v, open: isTakingOrders(v, now), items: data!.items.filter((i) => i.vendor_id === v.id) }))
+    .filter(({ v }) => !vegOnly || v.is_pure_veg)
+    .filter(({ items }) => !dish || items.some((i) => i.art === dish || i.name.toLowerCase().includes(word!)))
+    .filter(({ v, items }) => !q || [v.name, v.serves, ...items.flatMap((i) => [i.name, i.category])].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => Number(b.open) - Number(a.open));
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <TopBar />
+      <main>
+        <section className="bg-tomato text-white md:grid md:grid-cols-[2fr_3fr] md:items-center">
+          <div className="px-[max(16px,4vw)] pt-2 pb-5 md:py-10 md:pr-8 xl:pl-[max(4vw,calc((100vw-1240px)/2+4vw))]">
+            <h1 className="font-display text-[2.1rem] leading-[1.05] font-extrabold sm:text-5xl">Hot food, right to your hostel</h1>
+            <p className="mt-2 max-w-[24em] text-lg">Order from campus kitchens and watch your rider on the map.</p>
+          </div>
+          <PilaniScene className="block aspect-[16/9] w-full md:aspect-auto md:h-[clamp(300px,34vw,430px)]" />
+        </section>
+
+        <section aria-label="Find food" className="gutter mx-auto max-w-[1240px] pt-5">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label htmlFor="search" className="sr-only">Search restaurants or dishes</label>
+            <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa, biryani, a restaurant…"
+              className="h-13 w-full min-w-0 flex-none rounded-full border-2 border-ink bg-paper px-5 placeholder:text-soft sm:w-auto sm:flex-1" />
+            <button type="button" aria-pressed={vegOnly} onClick={() => setVegOnly((x) => !x)}
+              className={`flex h-13 items-center justify-center gap-2.5 rounded-full border-2 px-5 font-semibold ${vegOnly ? "border-leaf bg-leaf text-white" : "border-ink bg-paper"}`}>
+              <span className="grid size-4.5 place-items-center border-2 border-leaf bg-white"><span className="size-2 rounded-full bg-leaf" /></span>
+              Pure veg only
+            </button>
+          </div>
+          <div className="-mx-4 mt-5 flex gap-1 overflow-x-auto px-4 pb-2 sm:justify-between" role="group" aria-label="Filter by dish">
+            {cravings.map(([d, label]) => (
+              <button key={d} type="button" aria-pressed={dish === d} onClick={() => setDish(dish === d ? null : d)}
+                className={`w-23 flex-none rounded-2xl px-2 pt-2 pb-1.5 text-center font-medium ${dish === d ? "bg-turmeric" : "hover:bg-sand"}`}>
+                <DishArt dish={d} className="mx-auto size-16" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[1240px] pt-6 pb-14">
+          <h2 id="kitchens" className="font-display text-3xl leading-tight font-bold">Restaurants</h2>
+          {!isConfigured && <Problem>The database isn&apos;t connected yet, so there are no restaurants to show.</Problem>}
+          <Problem>{error}</Problem>
+          {isConfigured && !data && !error && <p>Loading restaurants…</p>}
+          {data && <p className="text-soft" aria-live="polite">{shown.filter((s) => s.open).length} open now</p>}
+          {data && shown.length === 0 && (
+            <div className="mt-5 rounded-3xl bg-sand p-8 text-center">
+              <p className="mb-4 font-display text-xl font-bold">Nothing matches that</p>
+              <Button onClick={() => { setQuery(""); setVegOnly(false); setDish(null); }}>Show all restaurants</Button>
+            </div>
+          )}
+          <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map(({ v, open, items }) => {
+              const second = items.find((i) => i.art && i.art !== v.art)?.art;
+              return (
+                <li key={v.id} className="min-w-0">
+                  <Link href={`/r/${v.id}`} className="block h-full overflow-hidden rounded-3xl bg-paper">
+                    <div className={`relative h-40 overflow-hidden ${open ? "" : "grayscale"}`} style={{ background: v.color }}>
+                      <FoodPic path={v.image_path} art={v.art} alt="" className={v.image_path ? "h-full w-full" : "absolute -bottom-7 left-4 size-44"} />
+                      {!v.image_path && second && <DishArt dish={second} className="absolute -top-3 -right-5 size-36" />}
+                      {!open && <span className="absolute bottom-3 left-3 rounded-full bg-ink px-3 py-1 font-semibold text-white">{v.is_open ? "Paused for a bit" : "Closed"}</span>}
+                    </div>
+                    <div className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="min-w-0 font-display text-[1.35rem] leading-tight font-bold">{v.name}</h3>
+                        <span className="flex-none font-semibold">{stars(v)}</span>
+                      </div>
+                      <p className="text-soft">{v.serves}{v.is_pure_veg && " · Pure veg"}</p>
+                      <p className="mt-2 font-medium">{v.eta_min}–{v.eta_max} min · {v.delivery_fee_paise ? `${rupees(v.delivery_fee_paise)} delivery` : "Free delivery"}</p>
+                      <p className="text-sm text-soft">Minimum order {rupees(v.min_order_paise)}</p>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </main>
-    </div>
+      <footer className="bg-ink text-cream">
+        <div className="gutter mx-auto max-w-[1240px] py-8">
+          <p className="font-display text-xl font-bold">Pilani Eats</p>
+          <p className="max-w-[60ch]">A student project in demo mode with made-up restaurants. Not an official BITS Pilani service.</p>
+        </div>
+      </footer>
+    </>
   );
 }

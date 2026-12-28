@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId } from "react";
+import { homeFor, signIn, useSession } from "@/lib/session";
+import { isConfigured, supabase } from "@/lib/supabase";
+import type { Role } from "@/lib/types";
+import { cartCount, useCart } from "@/lib/cart";
+import { useAction } from "@/lib/hooks";
+import { DishArt, type Dish } from "./DishArt";
+
+const looks = {
+  main: "bg-tomato text-white hover:bg-tomato-deep",
+  good: "bg-leaf text-white",
+  plain: "border-2 border-ink bg-paper",
+  quiet: "bg-sand",
+};
+export const btn = (look: keyof typeof looks = "main") =>
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-semibold disabled:opacity-50 ${looks[look]}`;
+
+export function Button({ look = "main", className = "", ...p }: React.ComponentProps<"button"> & { look?: keyof typeof looks }) {
+  return <button type="button" {...p} className={`${btn(look)} ${className}`} />;
+}
+
+export const inputLook = "min-h-11 w-full min-w-0 rounded-xl border-2 border-ink/40 bg-paper px-3 py-2 focus:border-ink";
+
+export function Field({ label, hint, ...p }: React.ComponentProps<"input"> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="font-semibold">{label}</label>
+      <input id={id} {...p} className={inputLook} aria-describedby={hint ? `${id}-h` : undefined} />
+      {hint && <p id={`${id}-h`} className="text-sm text-soft">{hint}</p>}
+    </div>
+  );
+}
+
+export function Check({ label, ...p }: React.ComponentProps<"input"> & { label: string }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+      <input type="checkbox" {...p} className="size-5 flex-none accent-tomato" />
+      {label}
+    </label>
+  );
+}
+
+export function Problem({ children }: { children?: React.ReactNode }) {
+  return children ? <p role="alert" className="rounded-xl bg-tomato px-4 py-2.5 font-medium text-white">{children}</p> : null;
+}
+
+export function Card({ className = "", ...p }: React.ComponentProps<"section">) {
+  return <section {...p} className={`min-w-0 rounded-3xl bg-paper p-4 sm:p-5 ${className}`} />;
+}
+
+export const H2 = ({ children }: { children: React.ReactNode }) => (
+  <h2 className="font-display text-2xl leading-tight font-bold">{children}</h2>
+);
+
+export function VegMark({ veg }: { veg: boolean }) {
+  const tone = veg ? "border-leaf" : "border-tomato-deep";
+  return (
+    <span role="img" aria-label={veg ? "Veg" : "Non-veg"} className={`inline-grid size-4.5 flex-none place-items-center border-2 bg-white ${tone}`}>
+      <span className={`size-2 rounded-full ${veg ? "bg-leaf" : "bg-tomato-deep"}`} />
+    </span>
+  );
+}
+
+export const imageUrl = (path: string) => supabase.storage.from("images").getPublicUrl(path).data.publicUrl;
+
+/** A real photo if there is one, otherwise the drawn stand-in. */
+export function FoodPic({ path, art, alt, className }: { path: string | null; art: Dish | null; alt: string; className: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- photos are resized before upload
+  if (path) return <img src={imageUrl(path)} alt={alt} loading="lazy" className={`object-cover ${className}`} />;
+  return art ? <DishArt dish={art} className={className} /> : null;
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly (readonly [T, string])[]; value: T; onChange: (t: T) => void }) {
+  return (
+    <div role="group" aria-label="Sections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
+          className={`min-h-11 flex-none rounded-full px-4 font-semibold ${value === id ? "bg-ink text-white" : "bg-sand"}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TopBar() {
+  const { ready, profile } = useSession();
+  const count = cartCount(useCart());
+  const link = "flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-tomato-deep";
+  const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
+  return (
+    <header className="bg-tomato text-white">
+      <div className="gutter mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 py-2">
+        <Link href="/" className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
+        <nav aria-label="Main" className="-mr-3 flex items-center">
+          {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
+          {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
+          {profile && <Link href="/orders" className={link}>Orders</Link>}
+          {ready && <Link href={profile ? "/account" : "/login"} className={link}>{profile ? "Profile" : "Sign in"}</Link>}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function Page({ title, children, narrow = false }: { title: string; children: React.ReactNode; narrow?: boolean }) {
+  useEffect(() => {
+    document.title = `${title} | Pilani Eats`;
+  }, [title]);
+  return (
+    <>
+      <TopBar />
+      <main className={`gutter mx-auto grid grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-28 ${narrow ? "max-w-[720px]" : "max-w-[1240px]"}`}>
+        <h1 className="font-display text-3xl leading-tight font-extrabold">{title}</h1>
+        {!isConfigured && <Problem>The database isn&apos;t connected yet.</Problem>}
+        {children}
+      </main>
+    </>
+  );
+}
+
+export function SignInButton({ next }: { next?: string }) {
+  const { busy, error, run } = useAction();
+  return (
+    <div className="grid justify-items-start gap-3">
+      <Button disabled={busy || !isConfigured} onClick={() => run(() => signIn(next))}>Sign in with Google</Button>
+      <Problem>{error}</Problem>
+    </div>
+  );
+}
+
+/** Shows the page only to people with one of these roles. The database checks again on every request. */
+export function Only({ roles, children }: { roles?: Role[]; children: React.ReactNode }) {
+  const { ready, userId, profile, error } = useSession();
+  if (!ready) return <p>Loading…</p>;
+  if (error) return <Problem>{error}</Problem>;
+  if (!userId || !profile)
+    return (
+      <Card className="grid gap-3">
+        <p>Please sign in to see this page.</p>
+        <SignInButton next={typeof location === "undefined" ? undefined : location.pathname} />
+      </Card>
+    );
+  if (roles && !roles.includes(profile.role)) return <Card><p>This page isn&apos;t for your account ({profile.email}).</p></Card>;
+  return <>{children}</>;
+}

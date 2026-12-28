@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every page depends on who is signed in, so pages are rendered per request
+  // instead of using the prerendering options from the starter template.
   turbopack: {
     rules: {
       "*.css": {
