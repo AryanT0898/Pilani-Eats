@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { DishArt, type Dish } from "@/components/DishArt";
+import { DishArt } from "@/components/DishArt";
 import { PilaniScene } from "@/components/PilaniScene";
 import { Button, FoodPic, Problem, TopBar } from "@/components/ui";
 import { useLoad, useNow } from "@/lib/hooks";
@@ -11,11 +11,6 @@ import { isTakingOrders, stars } from "@/lib/order-state";
 import { isConfigured, must, supabase } from "@/lib/supabase";
 import type { MenuItem, Vendor } from "@/lib/types";
 
-const cravings: [Dish, string][] = [
-  ["paratha", "Paratha"], ["dosa", "Dosa"], ["pizza", "Pizza"], ["burger", "Burger"],
-  ["noodles", "Noodles"], ["biryani", "Biryani"], ["roll", "Rolls"], ["chai", "Chai"],
-];
-
 /** Each restaurant keeps the same banner colour, always one from the site's palette. */
 const banner = (name: string) =>
   ["bg-iris", "bg-lilac", "bg-navy"][[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3];
@@ -23,7 +18,6 @@ const banner = (name: string) =>
 export default function Home() {
   const [query, setQuery] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
-  const [dish, setDish] = useState<Dish | null>(null);
   const now = useNow(30000);
 
   const { data, error } = useLoad(
@@ -39,11 +33,9 @@ export default function Home() {
   );
 
   const q = query.trim().toLowerCase();
-  const word = cravings.find(([d]) => d === dish)?.[1].replace(/s$/, "").toLowerCase();
   const shown = (data?.vendors ?? [])
     .map((v) => ({ v, open: isTakingOrders(v, now), items: data!.items.filter((i) => i.vendor_id === v.id) }))
     .filter(({ v }) => !vegOnly || v.is_pure_veg)
-    .filter(({ items }) => !dish || items.some((i) => i.art === dish || i.name.toLowerCase().includes(word!)))
     .filter(({ v, items }) => !q || [v.name, v.serves, ...items.flatMap((i) => [i.name, i.category])].join(" ").toLowerCase().includes(q))
     .sort((a, b) => Number(b.open) - Number(a.open));
 
@@ -70,15 +62,6 @@ export default function Home() {
               Pure veg only
             </button>
           </div>
-          <div className="-mx-4 mt-5 flex gap-1 overflow-x-auto px-4 pb-2 sm:justify-between" role="group" aria-label="Filter by dish">
-            {cravings.map(([d, label]) => (
-              <button key={d} type="button" aria-pressed={dish === d} onClick={() => setDish(dish === d ? null : d)}
-                className={`w-23 flex-none rounded-2xl px-2 pt-2 pb-1.5 text-center font-medium ${dish === d ? "bg-lilac" : "hover:bg-lilac"}`}>
-                <DishArt dish={d} className="mx-auto size-16" />
-                {label}
-              </button>
-            ))}
-          </div>
         </section>
 
         <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[77.5rem] pt-6 pb-14">
@@ -90,7 +73,7 @@ export default function Home() {
           {data && shown.length === 0 && (
             <div className="mt-5 rounded-3xl bg-lilac p-8 text-center">
               <p className="mb-4 font-display text-xl font-bold">Nothing matches that</p>
-              <Button onClick={() => { setQuery(""); setVegOnly(false); setDish(null); }}>Show all restaurants</Button>
+              <Button onClick={() => { setQuery(""); setVegOnly(false); }}>Show all restaurants</Button>
             </div>
           )}
           <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
