@@ -98,22 +98,34 @@ export function Brand({ className = "" }: { className?: string }) {
   );
 }
 
+function CartButton({ count }: { count: number }) {
+  return (
+    <Link href="/checkout" aria-label={count ? `Cart, ${count} ${count === 1 ? "item" : "items"}` : "Cart, empty"} className="relative flex size-11 flex-none items-center justify-center rounded-full border-2 border-ivory hover:bg-iris">
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 fill-none stroke-ivory stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"><path d="M2.5 4H5l2.4 10.5h10.2L20 7H5.8" /><circle cx="9" cy="18.7" r="1.3" /><circle cx="16.2" cy="18.7" r="1.3" /></svg>
+      {/* The new key restarts the pop each time the number changes. */}
+      {count > 0 && <span key={count} className="cart-pop absolute -top-1.5 -right-1.5 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-lilac px-1 pt-px text-xs leading-none font-bold text-navy ring-2 ring-navy">{count > 99 ? "99+" : count}</span>}
+    </Link>
+  );
+}
+
 export function TopBar() {
   const { ready, profile } = useSession();
   const count = cartCount(useCart());
   const link = "flex min-h-11 items-center rounded-full border-2 border-ivory px-2 pt-[3px] text-sm font-semibold hover:bg-iris sm:px-5 sm:pt-0.5 sm:text-base";
   const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
+  // Owners and riders can't order, so they only see a cart if something is in it.
+  const showCart = !work || profile?.role === "ADMIN" || count > 0;
   // On phones the name shrinks just enough to share one line with the buttons.
-  const size = work ? "text-[length:clamp(1rem,calc((100vw-16rem)/6.4),1.75rem)]"
-    : count > 0 ? "text-[length:clamp(1rem,calc((100vw-15rem)/6.4),1.75rem)]"
-    : "text-[length:clamp(1rem,calc((100vw-10.75rem)/6.4),1.75rem)]";
+  const size = !work ? "text-[length:clamp(1rem,calc((100vw-13.75rem)/6.4),1.75rem)]"
+    : showCart ? "text-[length:clamp(1rem,calc((100vw-19rem)/6.4),1.75rem)]"
+    : "text-[length:clamp(1rem,calc((100vw-16rem)/6.4),1.75rem)]";
   return (
     <header className="-mb-px bg-navy pt-[env(safe-area-inset-top)] text-ivory">
       <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-x-3 py-2">
         <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center"><Brand className={`md:text-[2rem] ${size}`} /></Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1 sm:gap-3">
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
-          {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
+          {showCart && <CartButton count={count} />}
           {profile && <Link href="/orders" className={link}>Orders</Link>}
           {ready && <Link href={profile ? "/account" : "/"} className={link}>{profile ? "Profile" : "Sign in"}</Link>}
         </nav>

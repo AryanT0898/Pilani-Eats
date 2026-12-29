@@ -115,3 +115,15 @@ body {
   padding-left: max(16px, 4vw, env(safe-area-inset-left));
   padding-right: max(16px, 4vw, env(safe-area-inset-right));
 }
+
+/* The cart number gives a small pop when it changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .cart-pop {
+    animation: cart-pop 0.3s ease-out;
+  }
+}
+@keyframes cart-pop {
+  50% {
+    transform: scale(1.35);
+  }
+}
