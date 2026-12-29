@@ -87,16 +87,27 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
   );
 }
 
+/** The clock tower presenting the name. Sizes are in em, so it lines up the same at any text size. */
+export function Brand({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-[0.2em] font-display leading-none font-extrabold whitespace-nowrap ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- already saved at the two sizes needed */}
+      <img src="/tower-280.webp" srcSet="/tower-280.webp 1x, /tower-560.webp 3x" alt="" width={162} height={280} className="-translate-y-[3%] h-[2.5em] w-auto max-w-none" />
+      <span>Pilani Eats</span>
+    </span>
+  );
+}
+
 export function TopBar() {
   const { ready, profile } = useSession();
   const count = cartCount(useCart());
-  const link = "flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-iris";
+  const link = "flex min-h-11 items-center rounded-full px-1.5 font-semibold hover:bg-iris sm:px-3";
   const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
   return (
-    <header className="bg-navy pt-[env(safe-area-inset-top)] text-ivory">
+    <header className="-mb-px bg-navy pt-[env(safe-area-inset-top)] text-ivory">
       <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-x-3 py-2">
-        <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center font-display text-2xl leading-none font-extrabold">Pilani Eats</Link>
-        <nav aria-label="Main" className="-mx-3 flex flex-wrap items-center">
+        <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center"><Brand className={`md:text-[2rem] ${work ? "text-[length:clamp(1.25rem,calc((100vw-14.5rem)/6.4),1.75rem)]" : "text-[length:clamp(1.25rem,calc((100vw-13.5rem)/6.4),1.75rem)]"}`} /></Link>
+        <nav aria-label="Main" className="-mx-1.5 flex flex-wrap items-center sm:-mx-3">
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
           {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
           {profile && <Link href="/orders" className={link}>Orders</Link>}

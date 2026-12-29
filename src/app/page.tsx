@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { PilaniScene } from "@/components/PilaniScene";
-import { Problem } from "@/components/ui";
+import { Brand, Problem } from "@/components/ui";
 import { useAction } from "@/lib/hooks";
 import { homeFor, signIn, useSession } from "@/lib/session";
 import { isConfigured } from "@/lib/supabase";
@@ -23,7 +23,7 @@ export default function Landing() {
   return (
     <main className="flex min-h-svh flex-col bg-navy lg:flex-row pt-[env(safe-area-inset-top)] text-ivory">
       <div className="gutter mx-auto w-full max-w-[60rem] pt-8 pb-6 sm:pt-12 lg:my-auto lg:w-1/2 lg:max-w-[44rem] lg:py-10">
-        <h1 className="font-display text-5xl leading-none font-extrabold sm:text-6xl">Pilani Eats</h1>
+        <h1><Brand className="text-[length:min(3rem,calc((100vw-2rem)/6.6))] sm:text-6xl" /></h1>
         <p className="mt-2 text-lg">Hot food from campus kitchens, right to your hostel.</p>
         <ul className="mt-6 grid grid-cols-2 gap-3 max-[339px]:grid-cols-1 sm:gap-4">
           {choices.map(({ role, who, about, icon }) => {
