@@ -101,13 +101,17 @@ export function Brand({ className = "" }: { className?: string }) {
 export function TopBar() {
   const { ready, profile } = useSession();
   const count = cartCount(useCart());
-  const link = "flex min-h-11 items-center rounded-full px-1.5 font-semibold hover:bg-iris sm:px-3";
+  const link = "flex min-h-11 items-center rounded-full border-2 border-ivory px-2 pt-[3px] text-sm font-semibold hover:bg-iris sm:px-5 sm:pt-0.5 sm:text-base";
   const work = profile && !["USER", "GUEST"].includes(profile.role) ? { OWNER: "My shop", RIDER: "Deliveries", ADMIN: "Admin" }[profile.role as "OWNER"] : null;
+  // On phones the name shrinks just enough to share one line with the buttons.
+  const size = work ? "text-[length:clamp(1rem,calc((100vw-16rem)/6.4),1.75rem)]"
+    : count > 0 ? "text-[length:clamp(1rem,calc((100vw-15rem)/6.4),1.75rem)]"
+    : "text-[length:clamp(1rem,calc((100vw-10.75rem)/6.4),1.75rem)]";
   return (
     <header className="-mb-px bg-navy pt-[env(safe-area-inset-top)] text-ivory">
       <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center justify-between gap-x-3 py-2">
-        <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center"><Brand className={`md:text-[2rem] ${work ? "text-[length:clamp(1.25rem,calc((100vw-14.5rem)/6.4),1.75rem)]" : "text-[length:clamp(1.25rem,calc((100vw-13.5rem)/6.4),1.75rem)]"}`} /></Link>
-        <nav aria-label="Main" className="-mx-1.5 flex flex-wrap items-center sm:-mx-3">
+        <Link href={profile ? "/food" : "/"} className="flex min-h-11 items-center"><Brand className={`md:text-[2rem] ${size}`} /></Link>
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-1 sm:gap-3">
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
           {count > 0 && <Link href="/checkout" className={link}>Cart ({count})</Link>}
           {profile && <Link href="/orders" className={link}>Orders</Link>}
