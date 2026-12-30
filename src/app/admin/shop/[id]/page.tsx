@@ -11,7 +11,7 @@ export default function AdminShopPage() {
   return (
     <Page title="Shop">
       <Only roles={["ADMIN"]}>
-        <Link href="/admin" className="font-semibold text-iris underline">Back to admin</Link>
+        <Link href="/admin" className="inline-flex min-h-11 items-center justify-self-start font-semibold text-iris underline">Back to admin</Link>
         <ShopOwners vendorId={id} />
         <ShopDesk vendorId={id} />
       </Only>

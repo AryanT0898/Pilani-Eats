@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, Field, H2, inputLook, Only, Page, Problem, Tabs } from "@/components/ui";
+import { btn, Button, Card, Field, H2, inputLook, Only, Page, Problem, SideMenu } from "@/components/ui";
 import { useAction, useLoad } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
 import { clock, paymentText, statusText, todayIST } from "@/lib/order-state";
@@ -39,13 +39,14 @@ function Desk() {
           <Button onClick={() => setTab("people")}>Review</Button>
         </Card>
       )}
-      <Tabs tabs={tabs.map(([id, label]) => [id, id === "people" && waiting ? `Staff (${waiting} waiting)` : label] as const)} value={tab} onChange={setTab} />
+      <SideMenu label="Admin sections" tabs={tabs.map(([id, label]) => [id, id === "people" && waiting ? `Staff (${waiting} waiting)` : label] as const)} value={tab} onChange={setTab}>
       {tab === "shops" && <Shops />}
       {tab === "orders" && <Orders />}
       {tab === "help" && <Tickets />}
       {tab === "totals" && <Totals />}
       {tab === "people" && <People data={staff} error={error} reload={reload} />}
       {tab === "places" && <Places />}
+      </SideMenu>
     </>
   );
 }
@@ -66,7 +67,7 @@ function Shops() {
             <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div><p className="font-semibold">{v.name}</p><p className="text-sm">{!v.is_active ? "Hidden from students" : v.is_open ? "Open" : "Closed"}</p></div>
               <div className="flex flex-wrap gap-2">
-                <Link href={`/admin/shop/${v.id}`} className="inline-flex min-h-11 items-center rounded-full bg-iris px-5 font-semibold text-ivory">Manage</Link>
+                <Link href={`/admin/shop/${v.id}`} className={btn()}>Manage</Link>
                 <Button look="plain" disabled={act.busy} onClick={() => act.run(async () => { await rpc("admin_set_vendor_active", { p_vendor: v.id, p_active: !v.is_active }); reload(); })}>{v.is_active ? "Hide" : "Show"}</Button>
               </div>
             </li>

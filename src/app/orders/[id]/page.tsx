@@ -16,7 +16,7 @@ import type { Order, Payment } from "@/lib/types";
 import { upiLink } from "@/lib/upi";
 
 export default function OrderPage() {
-  return <Page title="Your order" narrow><Only><OrderView /></Only></Page>;
+  return <Page title="Your order"><Only><OrderView /></Only></Page>;
 }
 
 function OrderView() {
@@ -40,79 +40,83 @@ function OrderView() {
   const at = journey.indexOf(o.status);
 
   return (
-    <>
-      <Problem>{error}</Problem>
-      <Card className="grid gap-3">
-        <div aria-live="polite">
-          <H2>{statusText[o.status]}</H2>
-          <p>{o.order_code} from {o.vendor_name}</p>
-          {o.end_reason && <p className="font-semibold">{o.end_reason}</p>}
-        </div>
-        {at >= 0 && (
-          <ol className="grid grid-cols-5 gap-1.5" aria-label="Order progress">
-            {journey.map((s, i) => (
-              <li key={s} aria-current={i === at ? "step" : undefined} className={`relative text-sm leading-tight ${i <= at ? "font-semibold" : "text-iris"}`}>
-                <span className={`mb-1 block h-2 rounded-full ${i <= at ? "bg-iris" : "bg-lilac"}`} />
-                {/* No room for five words on a phone, where the heading above already says the step. */}
-                <span className="max-[479px]:sr-only">{["Placed", "Accepted", "Cooking", "On the way", "Delivered"][i]}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {o.status === "PLACED" && <p>The restaurant has been alerted. You can cancel until it accepts.</p>}
-        {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. {o.payment_method === "RAZORPAY" ? "The restaurant sends it back through Razorpay." : "The restaurant sends it back to your UPI after checking your payment."} If it doesn&apos;t arrive, use the help form below.</p>}
-        {o.refund_status === "DONE" && <p className="font-semibold">Refund sent. Reference {o.refund_ref}</p>}
-        {(o.status === "AWAITING_PAYMENT" || o.status === "PLACED") && (
-          <Button look="plain" className="justify-self-start" disabled={cancel.busy}
-            onClick={() => confirm("Cancel this order?") && cancel.run(async () => { await rpc("cancel_order", { p_order: o.id }); reload(); })}>Cancel order</Button>
-        )}
-        <Problem>{cancel.error}</Problem>
-      </Card>
-
-      {o.status === "AWAITING_PAYMENT" && stop && (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:gap-8">
+      <div className="grid content-start gap-5">
+        <Problem>{error}</Problem>
         <Card className="grid gap-3">
-          <p className="font-semibold">{stop} Please don&apos;t pay for this order. Cancel it and choose something else.</p>
-          {o.payment_method === "UPI" && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">I already paid</summary><RefForm id={o.id} onDone={reload} /></details>}
-        </Card>
-      )}
-      {o.status === "AWAITING_PAYMENT" && !stop && (o.payment_method === "RAZORPAY" ? <PayByRazorpay o={o} onDone={reload} /> : <PayByUpi o={o} onDone={reload} />)}
-      {["EXPIRED", "CANCELLED"].includes(o.status) && o.payment_method === "UPI" && o.payment_status === "UNPAID" && (
-        <Card className="grid gap-3"><p className="font-semibold">Did you pay already? Enter the reference so the restaurant can refund you.</p><RefForm id={o.id} onDone={reload} /></Card>
-      )}
-
-      {o.status === "OUT_FOR_DELIVERY" && (
-        <Card className="grid gap-4">
-          <TrackMap order={o} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p>Your rider is <strong>{o.rider_name}</strong></p>
-            {o.rider_phone && <a className={btn("good")} href={`tel:+91${o.rider_phone}`}>Call rider</a>}
+          <div aria-live="polite">
+            <H2>{statusText[o.status]}</H2>
+            <p>{o.order_code} from {o.vendor_name}</p>
+            {o.end_reason && <p className="font-semibold">{o.end_reason}</p>}
           </div>
-          <div className="rounded-2xl bg-lilac p-4 text-center">
-            <p className="font-semibold">Give this PIN to the rider when you get your food</p>
-            <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{pin}</p>
-            {o.payment_method === "CASH" && <p className="font-semibold">Keep {rupees(o.total_paise)} ready in cash</p>}
-          </div>
+          {at >= 0 && (
+            <ol className="grid grid-cols-5 gap-1.5" aria-label="Order progress">
+              {journey.map((s, i) => (
+                <li key={s} aria-current={i === at ? "step" : undefined} className={`relative text-sm leading-tight ${i <= at ? "font-semibold" : "text-iris"}`}>
+                  <span className={`mb-1 block h-2 rounded-full ${i <= at ? "bg-iris" : "bg-lilac"}`} />
+                  {/* No room for five words on a phone, where the heading above already says the step. */}
+                  <span className="max-[479px]:sr-only">{["Placed", "Accepted", "Cooking", "On the way", "Delivered"][i]}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {o.status === "PLACED" && <p>The restaurant has been alerted. You can cancel until it accepts.</p>}
+          {o.refund_status === "DUE" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-semibold">Refund due: {rupees(o.total_paise)}. {o.payment_method === "RAZORPAY" ? "The restaurant sends it back through Razorpay." : "The restaurant sends it back to your UPI after checking your payment."} If it doesn&apos;t arrive, use the help form below.</p>}
+          {o.refund_status === "DONE" && <p className="font-semibold">Refund sent. Reference {o.refund_ref}</p>}
+          {(o.status === "AWAITING_PAYMENT" || o.status === "PLACED") && (
+            <Button look="plain" className="justify-self-start" disabled={cancel.busy}
+              onClick={() => confirm("Cancel this order?") && cancel.run(async () => { await rpc("cancel_order", { p_order: o.id }); reload(); })}>Cancel order</Button>
+          )}
+          <Problem>{cancel.error}</Problem>
         </Card>
-      )}
 
-      {o.status === "DELIVERED" && <Rate o={o} ratings={ratings} onDone={reload} />}
+        {o.status === "AWAITING_PAYMENT" && stop && (
+          <Card className="grid gap-3">
+            <p className="font-semibold">{stop} Please don&apos;t pay for this order. Cancel it and choose something else.</p>
+            {o.payment_method === "UPI" && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">I already paid</summary><RefForm id={o.id} onDone={reload} /></details>}
+          </Card>
+        )}
+        {o.status === "AWAITING_PAYMENT" && !stop && (o.payment_method === "RAZORPAY" ? <PayByRazorpay o={o} onDone={reload} /> : <PayByUpi o={o} onDone={reload} />)}
+        {["EXPIRED", "CANCELLED"].includes(o.status) && o.payment_method === "UPI" && o.payment_status === "UNPAID" && (
+          <Card className="grid gap-3"><p className="font-semibold">Did you pay already? Enter the reference so the restaurant can refund you.</p><RefForm id={o.id} onDone={reload} /></Card>
+        )}
 
-      <Card className="grid gap-2">
-        <H2>Details</H2>
-        <ul>
-          {o.order_items.map((i) => (
-            <li key={i.id} className="flex items-center gap-2 py-1"><VegMark veg={i.is_veg} /><span className="min-w-0 flex-1">{i.quantity} × {i.item_name_snapshot}</span>{rupees(i.unit_price_paise * i.quantity)}</li>
-          ))}
-          <li className="flex justify-between py-1"><span>Delivery</span>{rupees(o.delivery_fee_paise)}</li>
-          <li className="flex justify-between py-1 text-lg font-bold"><span>Total</span>{rupees(o.total_paise)}</li>
-        </ul>
-        <p>{paymentText(o)}</p>
-        <p>To {o.drop_name}, {o.drop_detail}</p>
-        <p className="text-sm text-iris">{clock(o.created_at)}</p>
-        {o.vendor_phone && <a className={`${btn("quiet")} justify-self-start`} href={`tel:+91${o.vendor_phone}`}>Call restaurant</a>}
-      </Card>
-      <Card className="grid gap-3"><H2>Need help?</H2><HelpForm orderId={o.id} /></Card>
-    </>
+        {o.status === "OUT_FOR_DELIVERY" && (
+          <Card className="grid gap-4">
+            <TrackMap order={o} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p>Your rider is <strong>{o.rider_name}</strong></p>
+              {o.rider_phone && <a className={btn("good")} href={`tel:+91${o.rider_phone}`}>Call rider</a>}
+            </div>
+            <div className="rounded-2xl bg-lilac p-4 text-center">
+              <p className="font-semibold">Give this PIN to the rider when you get your food</p>
+              <p className="font-display text-5xl font-extrabold tracking-[0.2em]">{pin}</p>
+              {o.payment_method === "CASH" && <p className="font-semibold">Keep {rupees(o.total_paise)} ready in cash</p>}
+            </div>
+          </Card>
+        )}
+
+        {o.status === "DELIVERED" && <Rate o={o} ratings={ratings} onDone={reload} />}
+
+      </div>
+      <div className="grid content-start gap-5">
+        <Card className="grid gap-2">
+          <H2>{o.vendor_name}</H2>
+          <ul>
+            {o.order_items.map((i) => (
+              <li key={i.id} className="flex items-center gap-2 py-1"><VegMark veg={i.is_veg} /><span className="min-w-0 flex-1">{i.quantity} × {i.item_name_snapshot}</span>{rupees(i.unit_price_paise * i.quantity)}</li>
+            ))}
+            <li className="flex justify-between py-1"><span>Delivery</span>{rupees(o.delivery_fee_paise)}</li>
+            <li className="mt-1 flex justify-between border-t border-lilac pt-2 text-lg font-bold"><span>Total</span>{rupees(o.total_paise)}</li>
+          </ul>
+          <p>{paymentText(o)}</p>
+          <p>To {o.drop_name}, {o.drop_detail}</p>
+          <p className="text-sm text-iris">{clock(o.created_at)}</p>
+          {o.vendor_phone && <a className={`${btn("quiet")} justify-self-start`} href={`tel:+91${o.vendor_phone}`}>Call restaurant</a>}
+        </Card>
+        <Card className="grid gap-3"><H2>Need help?</H2><HelpForm orderId={o.id} /></Card>
+      </div>
+    </div>
   );
 }
 

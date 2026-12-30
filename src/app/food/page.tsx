@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { DishArt } from "@/components/DishArt";
+import { ShopPicture } from "@/components/ShopPicture";
 import { TopBar } from "@/components/TopBar";
-import { Button, FoodPic, Problem, VegMark } from "@/components/ui";
+import { Button, Problem, Rating, VegMark } from "@/components/ui";
 import { useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
 import { isTakingOrders } from "@/lib/order-state";
@@ -15,24 +15,7 @@ import type { MenuItem, Vendor } from "@/lib/types";
 
 type Item = Pick<MenuItem, "vendor_id" | "name" | "category" | "art" | "is_veg">;
 
-/** Each restaurant keeps the same banner colour, always one from the site's palette. */
-const banner = (name: string) =>
-  ["bg-iris", "bg-lilac", "bg-navy"][[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3];
 const minutes = (v: Vendor) => `${v.eta_min}–${v.eta_max} min`;
-
-/** The shop's photo, or drawings of its food until it has one. */
-function Picture({ v, items, open, className }: { v: Vendor; items: Item[]; open: boolean; className: string }) {
-  const second = items.find((i) => i.art && i.art !== v.art)?.art;
-  return (
-    <div className={`relative overflow-hidden rounded-2xl ${banner(v.name)} ${className}`}>
-      <div className={`size-full ${open ? "" : "opacity-50 grayscale"}`}>
-        <FoodPic path={v.image_path} art={v.art} alt="" className={v.image_path ? "size-full" : "absolute -bottom-[10%] left-[5%] h-[92%] w-auto"} />
-        {!v.image_path && second && <DishArt dish={second} className="absolute -top-[4%] -right-[3%] h-[58%] w-auto" />}
-      </div>
-      {!open && <span className="absolute bottom-3 left-3 rounded-lg bg-ivory px-3 py-1 font-semibold text-navy">{v.is_open ? "Paused for a bit" : "Closed"}</span>}
-    </div>
-  );
-}
 
 export default function Food() {
   const query = useQuery();
@@ -87,7 +70,7 @@ export default function Food() {
                 {again.map(({ v, open, items }) => (
                   <li key={v.id} className="w-44 flex-none snap-start md:w-auto">
                     <Link href={`/r/${v.id}`} className="block rounded-2xl">
-                      <Picture v={v} items={items} open={open} className="aspect-3/2" />
+                      <ShopPicture v={v} items={items} open={open} className="aspect-3/2" />
                       <h3 className="mt-2.5 truncate text-lg leading-snug font-semibold">{v.name}</h3>
                       <p className="text-iris">{minutes(v)}</p>
                     </Link>
@@ -118,11 +101,11 @@ export default function Food() {
             {shown.map(({ v, open, items }) => (
               <li key={v.id} className="min-w-0">
                 <Link href={`/r/${v.id}`} onClick={() => addRecent(userId, query)} className="block h-full rounded-3xl border-2 border-transparent p-2 transition-colors hover:border-lilac hover:bg-lilac/15">
-                  <Picture v={v} items={items} open={open} className="aspect-3/2" />
+                  <ShopPicture v={v} items={items} open={open} className="aspect-3/2" />
                   <div className="px-1 pt-3 pb-1">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="min-w-0 text-xl leading-snug font-semibold">{v.name}</h3>
-                      <span className="mt-0.5 flex-none rounded-lg bg-iris px-2 pt-0.5 font-semibold text-ivory">{v.rating_count ? `${(v.rating_sum / v.rating_count).toFixed(1)} ★` : "New"}</span>
+                      <Rating of={v} />
                     </div>
                     <div className="mt-0.5 flex justify-between gap-3 text-iris"><p className="min-w-0 truncate">{v.serves}</p><p className="flex-none">{rupees(v.min_order_paise)} minimum</p></div>
                     <div className="mt-2 flex justify-between gap-3 border-t border-lilac pt-2 font-medium">

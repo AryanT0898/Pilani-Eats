@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PinPicker } from "@/components/LiveMap";
 import { PhoneForm } from "@/components/PhoneForm";
-import { btn, Button, Card, Check, Field, H2, inputLook, Only, Page, Problem, VegMark } from "@/components/ui";
+import { ShopPicture } from "@/components/ShopPicture";
+import { btn, Button, Card, Check, Field, H2, inputLook, Only, Page, Problem, Stepper, VegMark } from "@/components/ui";
 import { clearCart, setQty, useCart } from "@/lib/cart";
 import type { Point } from "@/lib/geo";
 import { useAction, useLoad, useNow } from "@/lib/hooks";
@@ -19,7 +20,7 @@ import type { Address, MenuItem, PayMethod, Place, Vendor } from "@/lib/types";
 export default function CheckoutPage() {
   const cart = useCart();
   return (
-    <Page title="Checkout" narrow>
+    <Page title="Checkout">
       {cart ? <Only><Checkout /></Only> : <Card className="grid justify-items-start gap-3"><p>Your cart is empty.</p><Link href="/food" className={btn()}>Find food</Link></Card>}
     </Page>
   );
@@ -93,78 +94,94 @@ function Checkout() {
     clearCart();
   });
 
+  const option = "rounded-lg border-2 border-lilac px-3 has-checked:border-iris has-checked:bg-lilac/30";
   return (
-    <>
-      <Card>
-        <H2>{vendor.name}</H2>
-        <ul className="divide-y divide-lilac">
-          {lines.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-center gap-3 py-2.5">
-              <VegMark veg={l.isVeg} />
-              <span className="min-w-28 flex-1">{l.qty} × {l.name}{l.gone ? <strong> · Sold out</strong> : l.price !== l.pricePaise && <span className="text-sm text-iris"> · price changed</span>}</span>
-              <span className="ml-auto font-medium">{rupees(l.price * l.qty)}</span>
-              <button type="button" className="min-h-11 px-1 font-semibold text-iris underline" aria-label={`Remove ${l.name}`}
-                onClick={() => setQty({ id: cart.vendorId, name: cart.vendorName }, { id: l.id, name: l.name, price_paise: l.pricePaise, is_veg: l.isVeg }, 0)}>Remove</button>
-            </li>
-          ))}
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:gap-8">
+      <Card className="grid gap-3 lg:sticky lg:top-6 lg:self-start">
+        <Link href={`/r/${vendor.id}`} className="flex items-center gap-4 rounded-lg">
+          <ShopPicture v={vendor} items={[]} open={taking} className="size-18 flex-none [&>span]:hidden" />
+          <span className="min-w-0"><H2>{vendor.name}</H2><span className="text-iris">{vendor.eta_min}–{vendor.eta_max} min</span></span>
+        </Link>
+        <ul className="divide-y divide-lilac/60 border-t border-lilac/60">
+          {lines.map((l) => {
+            const set = (n: number) => setQty({ id: cart.vendorId, name: cart.vendorName }, { id: l.id, name: l.name, price_paise: l.pricePaise, is_veg: l.isVeg }, n);
+            return (
+              <li key={l.id} className="flex flex-wrap items-center gap-3 py-3">
+                <VegMark veg={l.isVeg} />
+                <span className="min-w-28 flex-1 font-medium">{l.name}{l.gone ? <strong> · Sold out</strong> : l.price !== l.pricePaise && <span className="text-sm text-iris"> · price changed</span>}</span>
+                <div className="ml-auto flex flex-none flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  {l.gone
+                    ? <button type="button" className="min-h-11 px-1 font-semibold text-iris underline" aria-label={`Remove ${l.name}`} onClick={() => set(0)}>Remove</button>
+                    : <Stepper name={l.name} qty={l.qty} onChange={set} />}
+                  <span className="min-w-16 text-right font-medium">{rupees(l.price * l.qty)}</span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
         <Link href={`/r/${vendor.id}`} className="inline-flex min-h-11 items-center font-semibold text-iris underline">Add more food</Link>
-      </Card>
-
-      <Card className="grid gap-3">
-        <H2>Your details</H2>
-        {profile?.phone ? <p>{profile.full_name}, {profile.phone} <Link href="/account" className="font-semibold text-iris underline">Change</Link></p> : (
-          <><p>Add your phone number to order. You only do this once.</p><PhoneForm /></>
-        )}
-      </Card>
-
-      <Card className="grid gap-3">
-        <H2>Deliver to</H2>
-        {addresses.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {addresses.map((a) => {
-              const p = places.find((x) => x.id === a.location_id);
-              return p && <Button key={a.id} look="quiet" onClick={() => choose(p, a)}>{a.label}, {a.detail}</Button>;
-            })}
-          </div>
-        )}
-        <div>
-          <label htmlFor="place" className="font-semibold">Hostel or campus spot</label>
-          <select id="place" className={inputLook} value={place?.id ?? ""} onChange={(e) => choose(places.find((p) => p.id === Number(e.target.value)) ?? null)}>
-            <option value="">Choose…</option>
-            {[...new Set(places.map((p) => p.kind))].map((kind) => (
-              <optgroup key={kind} label={kind}>{places.filter((p) => p.kind === kind).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
-            ))}
-          </select>
-        </div>
-        <Field label="Room number or landmark" value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={120} placeholder="Room 214, or near the main gate" />
-        {place && pin && (
-          <div>
-            <p className="font-semibold">Move the pin if it isn&apos;t in the right spot</p>
-            <PinPicker key={mapKey} start={pin} onMove={setPin} />
-          </div>
-        )}
         <Field label="Note for the restaurant (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
-        <Check label="Save this address" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
       </Card>
 
-      <Card className="grid gap-2">
-        <H2>Pay with</H2>
-        {vendor.razorpay_mode && <Check type="radio" name="pay" label="UPI, card or netbanking with Razorpay" checked={method === "RAZORPAY"} onChange={() => setChosen("RAZORPAY")} />}
-        {vendor.razorpay_mode === "test" && method === "RAZORPAY" && <p className="rounded-xl bg-lilac px-4 py-2.5 font-medium">Test mode: no real money moves, so this is only for trying the site.</p>}
-        {vendor.allow_upi && <Check type="radio" name="pay" label="UPI, straight to the restaurant" checked={method === "UPI"} onChange={() => setChosen("UPI")} />}
-        {vendor.allow_cash && <Check type="radio" name="pay" label="Cash when it arrives" checked={method === "CASH"} onChange={() => setChosen("CASH")} />}
-        <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
-          <dt>Food</dt><dd>{rupees(subtotal)}</dd>
-          <dt>Delivery</dt><dd>{rupees(vendor.delivery_fee_paise)}</dd>
-          <dt className="text-xl font-bold">Total</dt><dd className="text-xl font-bold">{rupees(subtotal + vendor.delivery_fee_paise)}</dd>
-        </dl>
-        {short > 0 && <p className="font-semibold">Add {rupees(short)} more to reach the minimum order.</p>}
-        <Problem>{order.error ?? blocked}</Problem>
-        <Button disabled={order.busy || Boolean(blocked) || short > 0 || !profile?.phone} onClick={submit}>
-          {order.busy ? "Placing order…" : method === "CASH" ? "Place order" : "Continue to payment"}
-        </Button>
-      </Card>
-    </>
+      <div className="grid content-start gap-5">
+        <Card className="grid gap-3">
+          <H2>Delivery address</H2>
+          {addresses.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {addresses.map((a) => {
+                const p = places.find((x) => x.id === a.location_id);
+                return p && <Button key={a.id} look="plain" onClick={() => choose(p, a)}>{a.label}, {a.detail}</Button>;
+              })}
+            </div>
+          )}
+          <div>
+            <label htmlFor="place" className="font-semibold">Hostel or campus spot</label>
+            <select id="place" className={inputLook} value={place?.id ?? ""} onChange={(e) => choose(places.find((p) => p.id === Number(e.target.value)) ?? null)}>
+              <option value="">Choose…</option>
+              {[...new Set(places.map((p) => p.kind))].map((kind) => (
+                <optgroup key={kind} label={kind}>{places.filter((p) => p.kind === kind).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+              ))}
+            </select>
+          </div>
+          <Field label="Room number or landmark" value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={120} placeholder="Room 214, or near the main gate" />
+          {place && pin && (
+            <div>
+              <p className="font-semibold">Move the pin if it isn&apos;t in the right spot</p>
+              <PinPicker key={mapKey} start={pin} onMove={setPin} />
+            </div>
+          )}
+          <Check label="Save this address" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        </Card>
+
+        <Card className="grid gap-3">
+          <H2>Your details</H2>
+          {profile?.phone ? <p>{profile.full_name}, {profile.phone} <Link href="/account" className="font-semibold text-iris underline">Change</Link></p> : (
+            <><p>Add your phone number to order. You only do this once.</p><PhoneForm /></>
+          )}
+        </Card>
+
+        <Card className="grid gap-3">
+          <H2>Pay with</H2>
+          {vendor.razorpay_mode && <div className={option}><Check type="radio" name="pay" label="UPI, card or netbanking with Razorpay" checked={method === "RAZORPAY"} onChange={() => setChosen("RAZORPAY")} /></div>}
+          {vendor.razorpay_mode === "test" && method === "RAZORPAY" && <p className="rounded-lg bg-lilac px-4 py-2.5 font-medium">Test mode: no real money moves, so this is only for trying the site.</p>}
+          {vendor.allow_upi && <div className={option}><Check type="radio" name="pay" label="UPI, straight to the restaurant" checked={method === "UPI"} onChange={() => setChosen("UPI")} /></div>}
+          {vendor.allow_cash && <div className={option}><Check type="radio" name="pay" label="Cash when it arrives" checked={method === "CASH"} onChange={() => setChosen("CASH")} /></div>}
+        </Card>
+
+        <Card className="grid gap-3">
+          <H2>Your bill</H2>
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5">
+            <dt>Food</dt><dd className="text-right">{rupees(subtotal)}</dd>
+            <dt>Delivery</dt><dd className="text-right">{rupees(vendor.delivery_fee_paise)}</dd>
+            <dt className="border-t border-lilac pt-2 text-xl font-bold">Total</dt><dd className="border-t border-lilac pt-2 text-right text-xl font-bold">{rupees(subtotal + vendor.delivery_fee_paise)}</dd>
+          </dl>
+          {short > 0 && <p className="font-semibold">Add {rupees(short)} more to reach the minimum order.</p>}
+          <Problem>{order.error ?? blocked}</Problem>
+          <Button className="min-h-13 text-lg" disabled={order.busy || Boolean(blocked) || short > 0 || !profile?.phone} onClick={submit}>
+            {order.busy ? "Placing order…" : method === "CASH" ? "Place order" : "Continue to payment"}
+          </Button>
+        </Card>
+      </div>
+    </div>
   );
 }

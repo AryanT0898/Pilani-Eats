@@ -10,7 +10,7 @@ import { must, supabase } from "@/lib/supabase";
 import type { Address, Ticket } from "@/lib/types";
 
 export default function AccountPage() {
-  return <Page title="Profile" narrow><Only><Account /></Only></Page>;
+  return <Page title="Profile"><Only><Account /></Only></Page>;
 }
 
 function Account() {
@@ -29,12 +29,13 @@ function Account() {
     };
   });
   return (
-    <>
+    <div className="gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
       <Card className="grid gap-3">
+        <H2>Your details</H2>
         <p>Signed in as <strong className="break-all">{profile?.email}</strong></p>
         <PhoneForm />
       </Card>
-      <Problem>{error ?? act.error}</Problem>
+      <div className="empty:hidden"><Problem>{error ?? act.error}</Problem></div>
       {data && (
         <>
           <Card className="grid gap-2">
@@ -55,7 +56,7 @@ function Account() {
           <Card className="grid gap-3">
             <H2>Help and support</H2>
             {data.tickets.map((t) => (
-              <div key={t.id} className="rounded-xl bg-ivory p-3">
+              <div key={t.id} className="rounded-xl border-2 border-lilac/60 p-3">
                 <p>{t.message}</p>
                 <p className="font-semibold">{t.reply ? `Reply: ${t.reply}` : t.is_open ? "Waiting for a reply" : "Closed"}</p>
               </div>
@@ -64,7 +65,7 @@ function Account() {
           </Card>
         </>
       )}
-      <Button look="plain" className="justify-self-start" onClick={() => supabase.auth.signOut({ scope: "local" })}>Sign out</Button>
-    </>
+      <Button look="plain" className="justify-self-start" onClick={() => supabase.auth.signOut({ scope: "local" })}>Log out</Button>
+    </div>
   );
 }

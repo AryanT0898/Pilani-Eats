@@ -10,7 +10,7 @@ import { must, rpc, supabase } from "@/lib/supabase";
 import type { Invite, MenuItem, Order, Payment, Vendor } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
 import { TrackMap } from "./TrackMap";
-import { Button, Card, Check, Field, FoodPic, H2, inputLook, Problem, Tabs, VegMark } from "./ui";
+import { Button, Card, Check, Field, FoodPic, H2, inputLook, Problem, SideMenu, VegMark } from "./ui";
 
 const tabs = [["orders", "Orders"], ["menu", "Menu"], ["riders", "Riders"], ["money", "Money"], ["settings", "Settings"]] as const;
 type Tab = (typeof tabs)[number][0];
@@ -75,13 +75,14 @@ export function ShopDesk({ vendorId }: { vendorId: string }) {
         <Problem>{act.error ?? orders.error ?? staff.error}</Problem>
       </Card>
 
-      <Tabs tabs={tabs.map(([id, label]) => [id, id === "orders" && fresh.length ? `Orders (${fresh.length} new)` : id === "money" && orders.data?.refunds.length ? `Money (${orders.data.refunds.length} refund due)` : label] as const)} value={tab} onChange={setTab} />
+      <SideMenu label="Shop sections" tabs={tabs.map(([id, label]) => [id, id === "orders" && fresh.length ? `Orders (${fresh.length} new)` : id === "money" && orders.data?.refunds.length ? `Money (${orders.data.refunds.length} refund due)` : label] as const)} value={tab} onChange={setTab}>
 
       {tab === "orders" && (orders.data ? <OrdersTab orders={orders.data.recent} riders={staff.data ?? []} now={now} reload={orders.reload} /> : <p>Loading orders…</p>)}
       {tab === "menu" && <MenuTab vendorId={vendorId} />}
       {tab === "riders" && <RidersTab vendorId={vendorId} riders={staff.data} reload={staff.reload} />}
       {tab === "money" && <MoneyTab vendorId={vendorId} refunds={orders.data?.refunds ?? []} reload={orders.reload} />}
       {tab === "settings" && <SettingsTab key={vendorId} vendor={vendor} reload={reload} />}
+      </SideMenu>
     </>
   );
 }
@@ -92,7 +93,7 @@ function OrdersTab({ orders, riders, now, reload }: { orders: Order[]; riders: P
   return (
     <>
       {active.length === 0 && <Card><p>No orders right now. New ones appear here by themselves.</p></Card>}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         {active.map((o) => <OrderCard key={o.id} o={o} riders={riders} now={now} reload={reload} />)}
       </div>
       {done.length > 0 && (
@@ -217,7 +218,7 @@ function MenuTab({ vendorId }: { vendorId: string }) {
       <ul className="divide-y divide-lilac">
         {data?.map((i) => editing === i.id ? <li key={i.id} className="py-3"><ItemForm vendorId={vendorId} item={i} onDone={close} /></li> : (
           <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
-            <FoodPic path={i.image_path} art={i.art} alt="" className="size-14 flex-none rounded-xl" />
+            <div className="size-14 flex-none overflow-hidden rounded-xl bg-lilac/30"><FoodPic path={i.image_path} art={i.art} alt="" className="size-full" /></div>
             <div className="min-w-40 flex-1">
               <p className="flex items-center gap-2 font-semibold"><VegMark veg={i.is_veg} />{i.name}</p>
               <p>{rupees(i.price_paise)} · {i.category}</p>
@@ -246,7 +247,7 @@ function ItemForm({ vendorId, item, onDone }: { vendorId: string; item?: MenuIte
   const [file, setFile] = useState<File | null>(null);
   const { busy, error, run } = useAction();
   return (
-    <form className="grid gap-3 rounded-2xl bg-ivory p-4" onSubmit={(e) => {
+    <form className="grid gap-3 rounded-xl border-2 border-lilac p-4" onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
         const row = {
@@ -288,7 +289,7 @@ function RidersTab({ vendorId, riders, reload }: { vendorId: string; riders?: Pe
         ))}
       </ul>
       <Problem>{remove.error}</Problem>
-      <form className="grid gap-3 rounded-2xl bg-ivory p-4" onSubmit={(e) => {
+      <form className="grid gap-3 rounded-xl border-2 border-lilac p-4" onSubmit={(e) => {
         e.preventDefault();
         void add.run(async () => {
           await rpc("add_staff", { p_email: f.email, p_role: "RIDER", p_vendor: vendorId, p_name: f.name, p_phone: f.phone });
@@ -335,7 +336,7 @@ function RefundRow({ o, reload }: { o: Order; reload: () => void }) {
   const [ref, setRef] = useState("");
   const { busy, error, run } = useAction();
   return (
-    <form className="grid gap-2 rounded-2xl bg-ivory p-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await rpc("mark_refunded", { p_order: o.id, p_ref: ref }); reload(); }); }}>
+    <form className="grid gap-2 rounded-xl border-2 border-lilac p-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { await rpc("mark_refunded", { p_order: o.id, p_ref: ref }); reload(); }); }}>
       <p className="font-semibold">{o.order_code} · {rupees(o.total_paise)} to {o.customer_name}, {o.customer_phone}</p>
       {o.razorpay_payment_id && <Button className="justify-self-start" disabled={busy} onClick={() => confirm(`Send ${rupees(o.total_paise)} back to ${o.customer_name} through Razorpay?`) && run(async () => { await rpc("razorpay_refund", { p_order: o.id }); reload(); })}>Refund with Razorpay</Button>}
       <p className="text-sm">{o.razorpay_payment_id ? `Paid with Razorpay, ${o.razorpay_payment_id}. Only fill this in if you already refunded it in Razorpay.` : o.payment_status === "CLAIMED" ? `First check that ref ${o.upi_ref} reached you.` : `You confirmed this payment, ref ${o.upi_ref}.`} {o.end_reason}</p>

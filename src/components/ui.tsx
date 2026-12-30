@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { openLogin } from "@/lib/login";
 import { useSession } from "@/lib/session";
 import { isConfigured, supabase } from "@/lib/supabase";
@@ -10,18 +10,18 @@ import { TopBar } from "./TopBar";
 
 const looks = {
   main: "bg-iris text-ivory hover:bg-navy",
-  good: "bg-navy text-ivory",
-  plain: "border-2 border-navy bg-ivory",
-  quiet: "bg-lilac",
+  good: "bg-navy text-ivory hover:bg-iris",
+  plain: "border-2 border-lilac bg-ivory hover:bg-lilac/40",
+  quiet: "bg-lilac hover:bg-lilac/60",
 };
 export const btn = (look: keyof typeof looks = "main") =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-semibold disabled:opacity-50 ${looks[look]}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-center font-semibold disabled:opacity-50 ${looks[look]}`;
 
 export function Button({ look = "main", className = "", ...p }: React.ComponentProps<"button"> & { look?: keyof typeof looks }) {
   return <button type="button" {...p} className={`${btn(look)} ${className}`} />;
 }
 
-export const inputLook = "min-h-11 w-full min-w-0 rounded-xl border-2 border-iris bg-ivory px-3 py-2 focus:border-navy";
+export const inputLook = "min-h-12 w-full min-w-0 rounded-lg border-2 border-lilac bg-ivory px-3 py-2 focus:border-navy";
 
 export function Field({ label, hint, ...p }: React.ComponentProps<"input"> & { label: string; hint?: string }) {
   const id = useId();
@@ -48,7 +48,7 @@ export function Problem({ children }: { children?: React.ReactNode }) {
 }
 
 export function Card({ className = "", ...p }: React.ComponentProps<"section">) {
-  return <section {...p} className={`min-w-0 rounded-3xl bg-ivory p-4 ring-2 ring-lilac sm:p-5 ${className}`} />;
+  return <section {...p} className={`min-w-0 rounded-2xl bg-ivory p-4 ring-2 ring-lilac/60 sm:p-6 ${className}`} />;
 }
 
 export const H2 = ({ children }: { children: React.ReactNode }) => (
@@ -73,15 +73,43 @@ export function FoodPic({ path, art, alt, className }: { path: string | null; ar
   return art ? <DishArt dish={art} className={className} /> : null;
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly (readonly [T, string])[]; value: T; onChange: (t: T) => void }) {
+/** Sections in a list on the left. On phones it is a row that slides sideways. */
+export function SideMenu<T extends string>({ label, tabs, value, onChange, children }: {
+  label: string; tabs: readonly (readonly [T, string])[]; value: T; onChange: (t: T) => void; children: React.ReactNode;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  // Keeps the chosen section in view on a narrow phone.
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (on) row.current!.scrollTo({ left: on.offsetLeft - 40 });
+  }, [value]);
   return (
-    <div role="group" aria-label="Sections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      {tabs.map(([id, label]) => (
-        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
-          className={`min-h-11 flex-none rounded-full px-4 font-semibold ${value === id ? "bg-navy text-ivory" : "bg-lilac"}`}>
-          {label}
-        </button>
-      ))}
+    <div className="grid gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
+      <div ref={row} role="group" aria-label={label} className="sticky top-0 z-10 -mx-4 flex overflow-x-auto border-b-2 border-lilac bg-ivory px-4 lg:top-6 lg:mx-0 lg:max-h-[calc(100svh-7rem)] lg:flex-col lg:self-start lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:px-0">
+        {tabs.map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
+            className={`min-h-12 flex-none border-b-4 px-4 pt-1 text-left font-medium focus-visible:-outline-offset-3 lg:border-r-4 lg:border-b-0 lg:py-2 ${value === id ? "border-iris bg-lilac/30 font-semibold" : "border-transparent text-iris hover:bg-lilac/20"}`}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="grid min-w-0 content-start gap-5">{children}</div>
+    </div>
+  );
+}
+
+/** The small "4.3 ★" badge, or "New" before anyone has rated it. */
+export const Rating = ({ of: r }: { of: { rating_sum: number; rating_count: number } }) => (
+  <span className="mt-0.5 flex-none self-start rounded-lg bg-iris px-2 pt-0.5 font-semibold text-ivory">{r.rating_count ? `${(r.rating_sum / r.rating_count).toFixed(1)} ★` : "New"}</span>
+);
+
+/** One less, how many, one more. */
+export function Stepper({ name, qty, onChange, className = "" }: { name: string; qty: number; onChange: (n: number) => void; className?: string }) {
+  return (
+    <div className={`flex flex-none items-center justify-between rounded-lg bg-iris font-bold text-ivory ${className}`}>
+      <button type="button" className="h-11 w-9 text-xl" aria-label={`One less ${name}`} onClick={() => onChange(qty - 1)}>−</button>
+      <span className="min-w-6 text-center" aria-live="polite">{qty}</span>
+      <button type="button" className="h-11 w-9 text-xl" aria-label={`One more ${name}`} disabled={qty >= 20} onClick={() => onChange(qty + 1)}>+</button>
     </div>
   );
 }
@@ -97,15 +125,15 @@ export function Brand({ className = "" }: { className?: string }) {
   );
 }
 
-export function Page({ title, children, narrow = false }: { title: string; children: React.ReactNode; narrow?: boolean }) {
+export function Page({ title, heading, children, narrow = false }: { title: string; heading?: React.ReactNode; children: React.ReactNode; narrow?: boolean }) {
   useEffect(() => {
     document.title = `${title} | Pilani Eats`;
   }, [title]);
   return (
     <>
       <TopBar />
-      <main className={`gutter mx-auto grid grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-28 ${narrow ? "max-w-[45rem]" : "max-w-[77.5rem]"}`}>
-        <h1 className="font-display text-3xl leading-tight font-extrabold">{title}</h1>
+      <main className={`gutter mx-auto grid grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-28 sm:pt-7 ${narrow ? "max-w-[45rem]" : "max-w-[77.5rem]"}`}>
+        {heading ?? <h1 className="font-display text-3xl leading-tight font-extrabold">{title}</h1>}
         {!isConfigured && <Problem>The database isn&apos;t connected yet.</Problem>}
         {children}
       </main>
