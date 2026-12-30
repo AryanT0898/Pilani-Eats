@@ -11,6 +11,7 @@ import type { Point } from "@/lib/geo";
 import { useAction, useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
 import { isTakingOrders } from "@/lib/order-state";
+import { savePlaceId, usePlaceId } from "@/lib/search";
 import { useSession } from "@/lib/session";
 import { must, rpc, supabase } from "@/lib/supabase";
 import type { Address, MenuItem, PayMethod, Place, Vendor } from "@/lib/types";
@@ -28,8 +29,10 @@ function Checkout() {
   const cart = useCart();
   const router = useRouter();
   const { profile, canOrder } = useSession();
-  const [place, setPlace] = useState<Place | null>(null);
-  const [pin, setPin] = useState<Point | null>(null);
+  // Until they pick one here, use the hostel chosen in the top bar.
+  const savedPlace = usePlaceId();
+  const [picked, setPicked] = useState<Place | null>();
+  const [moved, setPin] = useState<Point | null>(null);
   const [mapKey, setMapKey] = useState("");
   const [detail, setDetail] = useState("");
   const [note, setNote] = useState("");
@@ -54,6 +57,8 @@ function Checkout() {
   if (!data) return error ? <Problem>{error}</Problem> : <p>Loading…</p>;
 
   const { vendor, places, addresses, items } = data;
+  const place = picked === undefined ? places.find((p) => p.id === savedPlace) ?? null : picked;
+  const pin = moved ?? place;
   // The cart may be days old, so prices and stock always come from the menu.
   const lines = cart.lines.map((l) => {
     const now = items.find((i) => i.id === l.id);
@@ -66,7 +71,8 @@ function Checkout() {
   const short = vendor.min_order_paise - subtotal;
 
   const choose = (p: Place | null, at?: Address) => {
-    setPlace(p);
+    setPicked(p);
+    savePlaceId(p?.id ?? null);
     setPin(at ?? p);
     setMapKey(`${p?.id}-${at?.id}`);
     if (at) setDetail(at.detail);

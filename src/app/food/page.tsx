@@ -3,22 +3,42 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DishArt } from "@/components/DishArt";
-import { PilaniScene } from "@/components/PilaniScene";
-import { Button, FoodPic, Problem, TopBar } from "@/components/ui";
+import { TopBar } from "@/components/TopBar";
+import { Button, FoodPic, Problem, VegMark } from "@/components/ui";
 import { useLoad, useNow } from "@/lib/hooks";
 import { rupees } from "@/lib/money";
-import { isTakingOrders, stars } from "@/lib/order-state";
+import { isTakingOrders } from "@/lib/order-state";
+import { addRecent, setQuery, useQuery } from "@/lib/search";
+import { useSession } from "@/lib/session";
 import { isConfigured, must, supabase } from "@/lib/supabase";
 import type { MenuItem, Vendor } from "@/lib/types";
+
+type Item = Pick<MenuItem, "vendor_id" | "name" | "category" | "art" | "is_veg">;
 
 /** Each restaurant keeps the same banner colour, always one from the site's palette. */
 const banner = (name: string) =>
   ["bg-iris", "bg-lilac", "bg-navy"][[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3];
+const minutes = (v: Vendor) => `${v.eta_min}–${v.eta_max} min`;
 
-export default function Home() {
-  const [query, setQuery] = useState("");
+/** The shop's photo, or drawings of its food until it has one. */
+function Picture({ v, items, open, className }: { v: Vendor; items: Item[]; open: boolean; className: string }) {
+  const second = items.find((i) => i.art && i.art !== v.art)?.art;
+  return (
+    <div className={`relative overflow-hidden rounded-2xl ${banner(v.name)} ${className}`}>
+      <div className={`size-full ${open ? "" : "opacity-50 grayscale"}`}>
+        <FoodPic path={v.image_path} art={v.art} alt="" className={v.image_path ? "size-full" : "absolute -bottom-[10%] left-[5%] h-[92%] w-auto"} />
+        {!v.image_path && second && <DishArt dish={second} className="absolute -top-[4%] -right-[3%] h-[58%] w-auto" />}
+      </div>
+      {!open && <span className="absolute bottom-3 left-3 rounded-lg bg-ivory px-3 py-1 font-semibold text-navy">{v.is_open ? "Paused for a bit" : "Closed"}</span>}
+    </div>
+  );
+}
+
+export default function Food() {
+  const query = useQuery();
   const [vegOnly, setVegOnly] = useState(false);
   const now = useNow(30000);
+  const { userId } = useSession();
 
   const { data, error } = useLoad(
     isConfigured ? "home" : null,
@@ -27,79 +47,92 @@ export default function Home() {
         supabase.from("vendors").select("*").eq("is_active", true).order("name"),
         supabase.from("menu_items").select("vendor_id, name, category, art, is_veg").eq("is_deleted", false).eq("is_available", true),
       ]);
-      return { vendors: must(vendors) as Vendor[], items: must(items) as Pick<MenuItem, "vendor_id" | "name" | "category" | "art" | "is_veg">[] };
+      return { vendors: must(vendors) as Vendor[], items: must(items) as Item[] };
     },
     { everyMs: 60000 },
   );
+  // The shops this person has had food from, newest first.
+  const past = useLoad(userId ? `again-${userId}` : null, async () => {
+    const rows = must(await supabase.from("orders").select("vendor_id").eq("user_id", userId!).eq("status", "DELIVERED").order("created_at", { ascending: false }).limit(60)) as { vendor_id: string }[];
+    return [...new Set(rows.map((r) => r.vendor_id))];
+  });
 
+  const all = (data?.vendors ?? []).map((v) => ({ v, open: isTakingOrders(v, now), items: data!.items.filter((i) => i.vendor_id === v.id) }));
   const q = query.trim().toLowerCase();
-  const shown = (data?.vendors ?? [])
-    .map((v) => ({ v, open: isTakingOrders(v, now), items: data!.items.filter((i) => i.vendor_id === v.id) }))
+  const shown = all
     .filter(({ v }) => !vegOnly || v.is_pure_veg)
     .filter(({ v, items }) => !q || [v.name, v.serves, ...items.flatMap((i) => [i.name, i.category])].join(" ").toLowerCase().includes(q))
     .sort((a, b) => Number(b.open) - Number(a.open));
+  const again = q || vegOnly ? [] : (past.data ?? []).flatMap((id) => all.filter((s) => s.v.id === id)).slice(0, 4);
 
   return (
     <>
       <TopBar />
       <main>
-        <section className="bg-navy text-ivory md:grid md:grid-cols-[2fr_3fr] md:items-center">
-          <div className="pr-[max(16px,4vw,env(safe-area-inset-right))] pl-[max(16px,4vw,env(safe-area-inset-left))] pt-2 pb-5 md:py-10 md:pr-8 xl:pl-[max(4vw,calc((100vw-77.5rem)/2+4vw))]">
-            <h1 className="font-display text-[2.1rem] leading-[1.05] font-extrabold sm:text-5xl">Hot food, right to your hostel</h1>
-            <p className="mt-2 max-w-[24em] text-lg">Order from campus kitchens and watch your rider on the map.</p>
-          </div>
-          <PilaniScene className="block aspect-[16/9] w-full md:aspect-auto md:h-[clamp(18.75rem,34vw,26.875rem)]" />
-        </section>
+        <h1 className="sr-only">Order food</h1>
+        <div className="gutter mx-auto flex max-w-[77.5rem] flex-wrap items-center gap-3 py-4 sm:py-5">
+          <button type="button" aria-pressed={vegOnly} onClick={() => setVegOnly((x) => !x)}
+            className={`flex min-h-11 items-center gap-2.5 rounded-lg border-2 px-3.5 font-medium ${vegOnly ? "border-iris bg-lilac" : "border-lilac bg-ivory hover:bg-lilac/40"}`}>
+            <span aria-hidden="true" className="flex"><VegMark veg /></span>
+            Pure veg
+            {vegOnly && <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3 fill-none stroke-navy stroke-2 [stroke-linecap:round]"><path d="m2 2 12 12M14 2 2 14" /></svg>}
+          </button>
+        </div>
 
-        <section aria-label="Find food" className="gutter mx-auto max-w-[77.5rem] pt-5">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <label htmlFor="search" className="sr-only">Search restaurants or dishes</label>
-            <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dosa, biryani, a restaurant…"
-              className="h-13 w-full min-w-0 flex-none rounded-full border-2 border-navy bg-ivory px-5 placeholder:text-iris sm:w-auto sm:flex-1" />
-            <button type="button" aria-pressed={vegOnly} onClick={() => setVegOnly((x) => !x)}
-              className={`flex h-13 items-center justify-center gap-2.5 rounded-full border-2 px-5 font-semibold ${vegOnly ? "border-navy bg-navy text-ivory" : "border-navy bg-ivory"}`}>
-              <span className="grid size-4.5 place-items-center border-2 border-veg bg-ivory"><span className="size-2 rounded-full bg-veg" /></span>
-              Pure veg only
-            </button>
-          </div>
-        </section>
+        {again.length > 0 && (
+          <section aria-labelledby="again" className="bg-lilac/30">
+            <div className="gutter mx-auto max-w-[77.5rem] pt-6 pb-8">
+              <h2 id="again" className="font-display text-2xl leading-tight font-bold sm:text-3xl">Order again</h2>
+              <ul className="-mx-4 mt-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+                {again.map(({ v, open, items }) => (
+                  <li key={v.id} className="w-44 flex-none snap-start md:w-auto">
+                    <Link href={`/r/${v.id}`} className="block rounded-2xl">
+                      <Picture v={v} items={items} open={open} className="aspect-3/2" />
+                      <h3 className="mt-2.5 truncate text-lg leading-snug font-semibold">{v.name}</h3>
+                      <p className="text-iris">{minutes(v)}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="kitchens" className="gutter mx-auto max-w-[77.5rem] pt-6 pb-14">
-          <h2 id="kitchens" className="font-display text-3xl leading-tight font-bold">Restaurants</h2>
+          <h2 id="kitchens" className="font-display text-2xl leading-tight font-bold sm:text-3xl">{q ? <>Results for “{query.trim()}”</> : "Restaurants on campus"}</h2>
           {!isConfigured && <Problem>The database isn&apos;t connected yet, so there are no restaurants to show.</Problem>}
           <Problem>{error}</Problem>
-          {isConfigured && !data && !error && <p>Loading restaurants…</p>}
           {data && <p className="text-iris" aria-live="polite">{shown.filter((s) => s.open).length} open now</p>}
+          {isConfigured && !data && !error && (
+            <div role="status" aria-label="Loading restaurants" className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((n) => <div key={n} className="h-72 rounded-2xl bg-lilac/40 motion-safe:animate-pulse" />)}
+            </div>
+          )}
           {data && shown.length === 0 && (
-            <div className="mt-5 rounded-3xl bg-lilac p-8 text-center">
+            <div className="mt-5 rounded-2xl bg-lilac p-8 text-center">
               <p className="mb-4 font-display text-xl font-bold">Nothing matches that</p>
               <Button onClick={() => { setQuery(""); setVegOnly(false); }}>Show all restaurants</Button>
             </div>
           )}
-          <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map(({ v, open, items }) => {
-              const second = items.find((i) => i.art && i.art !== v.art)?.art;
-              return (
-                <li key={v.id} className="min-w-0">
-                  <Link href={`/r/${v.id}`} className="block h-full overflow-hidden rounded-3xl bg-ivory ring-2 ring-lilac">
-                    <div className={`relative h-40 overflow-hidden ${open ? "" : "[&>img]:opacity-50 [&>svg]:opacity-50"} ${banner(v.name)}`}>
-                      <FoodPic path={v.image_path} art={v.art} alt="" className={v.image_path ? "h-full w-full" : "absolute -bottom-7 left-4 size-44"} />
-                      {!v.image_path && second && <DishArt dish={second} className="absolute -top-3 -right-5 size-36" />}
-                      {!open && <span className="absolute bottom-3 left-3 rounded-full bg-ivory px-3 py-1 font-semibold text-navy">{v.is_open ? "Paused for a bit" : "Closed"}</span>}
+          <ul className="-mx-2.5 mt-2 grid gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map(({ v, open, items }) => (
+              <li key={v.id} className="min-w-0">
+                <Link href={`/r/${v.id}`} onClick={() => addRecent(userId, query)} className="block h-full rounded-3xl border-2 border-transparent p-2 transition-colors hover:border-lilac hover:bg-lilac/15">
+                  <Picture v={v} items={items} open={open} className="aspect-3/2" />
+                  <div className="px-1 pt-3 pb-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="min-w-0 text-xl leading-snug font-semibold">{v.name}</h3>
+                      <span className="mt-0.5 flex-none rounded-lg bg-iris px-2 pt-0.5 font-semibold text-ivory">{v.rating_count ? `${(v.rating_sum / v.rating_count).toFixed(1)} ★` : "New"}</span>
                     </div>
-                    <div className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="min-w-0 font-display text-[1.35rem] leading-tight font-bold">{v.name}</h3>
-                        <span className="flex-none font-semibold">{stars(v)}</span>
-                      </div>
-                      <p className="text-iris">{v.serves}{v.is_pure_veg && " · Pure veg"}</p>
-                      <p className="mt-2 font-medium">{v.eta_min}–{v.eta_max} min · {v.delivery_fee_paise ? `${rupees(v.delivery_fee_paise)} delivery` : "Free delivery"}</p>
-                      <p className="text-sm text-iris">Minimum order {rupees(v.min_order_paise)}</p>
+                    <div className="mt-0.5 flex justify-between gap-3 text-iris"><p className="min-w-0 truncate">{v.serves}</p><p className="flex-none">{rupees(v.min_order_paise)} minimum</p></div>
+                    <div className="mt-2 flex justify-between gap-3 border-t border-lilac pt-2 font-medium">
+                      <p>{minutes(v)}{v.is_pure_veg && " · Pure veg"}</p>
+                      <p>{v.delivery_fee_paise ? `${rupees(v.delivery_fee_paise)} delivery` : "Free delivery"}</p>
                     </div>
-                  </Link>
-                </li>
-              );
-            })}
+                  </div>
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       </main>
