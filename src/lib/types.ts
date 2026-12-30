@@ -37,4 +37,4 @@ export type Order = {
   order_items: OrderItem[];
 };
 export type Ticket = { id: string; user_id: string; order_id: string | null; message: string; reply: string | null; is_open: boolean; created_at: string };
-export type Invite = { email: string; role: Role; vendor_id: string | null; full_name: string; phone: string | null };
+export type Invite = { email: string; role: Role; vendor_id: string | null; full_name: string; phone: string | null; approved: boolean };

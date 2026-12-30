@@ -13,27 +13,40 @@ import type { Invite, Order, Place, Profile, Ticket, Vendor } from "@/lib/types"
 const tabs = [["shops", "Shops"], ["orders", "Orders"], ["help", "Help tickets"], ["totals", "Daily totals"], ["people", "Staff"], ["places", "Places"]] as const;
 
 export default function AdminPage() {
+  return <Page title="Admin"><Only roles={["ADMIN"]}><Desk /></Only></Page>;
+}
+
+function Desk() {
   const [tab, setTab] = useState<(typeof tabs)[number][0]>("shops");
+  const { data: staff, error, reload } = useLoad("admin-people", async () => {
+    const [shops, people] = await Promise.all([loadShops(), supabase.from("staff_invites").select("*").order("role")]);
+    return { shops, people: must(people) as Invite[] };
+  }, { everyMs: 60000 });
+  const waiting = staff?.people.filter((p) => p.approved === false).length ?? 0;
   return (
-    <Page title="Admin">
-      <Only roles={["ADMIN"]}>
-        <Card className="grid gap-3">
-          <H2>Every part of the site</H2>
-          <ul className="grid gap-2">
-            <li><strong>Student:</strong> <Link href="/food" className="font-semibold text-iris underline">open the food page</Link>. Ordering needs a BITS account.</li>
-            <li><strong>Restaurant:</strong> press Manage next to a shop below. There you can also add its owner, who signs in at <Link href="/owner" className="font-semibold text-iris underline">the restaurant page</Link> and sees only that shop.</li>
-            <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-iris underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
-          </ul>
+    <>
+      <Card className="grid gap-3">
+        <H2>Every part of the site</H2>
+        <ul className="grid gap-2">
+          <li><strong>Student:</strong> <Link href="/food" className="font-semibold text-iris underline">open the food page</Link>. Ordering needs a BITS account.</li>
+          <li><strong>Restaurant:</strong> press Manage next to a shop below. There you can also add its owner, who signs in at <Link href="/owner" className="font-semibold text-iris underline">the restaurant page</Link> and sees only that shop.</li>
+          <li><strong>Rider:</strong> <Link href="/rider" className="font-semibold text-iris underline">open the deliveries page</Link>. To deliver an order yourself, choose &quot;Me&quot; as its rider.</li>
+        </ul>
+      </Card>
+      {waiting > 0 && tab !== "people" && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 bg-lilac">
+          <p className="font-semibold">{waiting === 1 ? "1 rider is" : `${waiting} riders are`} waiting for your approval.</p>
+          <Button onClick={() => setTab("people")}>Review</Button>
         </Card>
-        <Tabs tabs={tabs} value={tab} onChange={setTab} />
-        {tab === "shops" && <Shops />}
-        {tab === "orders" && <Orders />}
-        {tab === "help" && <Tickets />}
-        {tab === "totals" && <Totals />}
-        {tab === "people" && <People />}
-        {tab === "places" && <Places />}
-      </Only>
-    </Page>
+      )}
+      <Tabs tabs={tabs.map(([id, label]) => [id, id === "people" && waiting ? `Staff (${waiting} waiting)` : label] as const)} value={tab} onChange={setTab} />
+      {tab === "shops" && <Shops />}
+      {tab === "orders" && <Orders />}
+      {tab === "help" && <Tickets />}
+      {tab === "totals" && <Totals />}
+      {tab === "people" && <People data={staff} error={error} reload={reload} />}
+      {tab === "places" && <Places />}
+    </>
   );
 }
 
@@ -168,24 +181,42 @@ function Totals() {
   );
 }
 
-function People() {
+function People({ data, error, reload }: { data?: { shops: Vendor[]; people: Invite[] }; error?: string; reload: () => void }) {
   const { profile } = useSession();
   const [f, setF] = useState({ name: "", email: "", phone: "", role: "OWNER", vendor: "" });
   const act = useAction();
-  const { data, error, reload } = useLoad("admin-people", async () => {
-    const [shops, people] = await Promise.all([loadShops(), supabase.from("staff_invites").select("*").order("role")]);
-    return { shops, people: must(people) as Invite[] };
-  });
+  const shopOf = (p: Invite) => data?.shops.find((s) => s.id === p.vendor_id)?.name;
+  const waiting = data?.people.filter((p) => p.approved === false) ?? [];
   return (
     <>
+      {waiting.length > 0 && (
+        <Card className="grid gap-3 bg-lilac">
+          <H2>Waiting for your approval</H2>
+          <p>A restaurant added these riders. They can&apos;t log in as a rider until you approve them.</p>
+          <ul className="grid gap-3">
+            {waiting.map((p) => (
+              <li key={p.email} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ivory p-4">
+                <div className="min-w-0">
+                  <p className="font-semibold">{p.full_name}, {shopOf(p)}</p>
+                  <p className="break-all">{p.email} {p.phone}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={act.busy} onClick={() => act.run(async () => { await rpc("approve_staff", { p_email: p.email }); reload(); })}>Approve</Button>
+                  <Button look="plain" disabled={act.busy} onClick={() => confirm(`Reject ${p.email}?`) && act.run(async () => { await rpc("remove_staff", { p_email: p.email }); reload(); })}>Reject</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card className="grid gap-3">
         <H2>Staff</H2>
         <Problem>{error ?? act.error}</Problem>
         <ul className="divide-y divide-lilac">
-          {data?.people.map((p) => (
+          {data?.people.filter((p) => p.approved !== false).map((p) => (
             <li key={p.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <p className="font-semibold">{{ OWNER: "Owner", RIDER: "Rider", ADMIN: "Admin" }[p.role as "OWNER"]}{p.vendor_id && `, ${data.shops.find((s) => s.id === p.vendor_id)?.name}`}</p>
+                <p className="font-semibold">{{ OWNER: "Owner", RIDER: "Rider", ADMIN: "Admin" }[p.role as "OWNER"]}{p.vendor_id && `, ${shopOf(p)}`}</p>
                 <p className="break-all">{p.full_name} {p.email} {p.phone}</p>
               </div>
               {p.email !== profile?.email && <Button look="plain" disabled={act.busy} onClick={() => confirm(`Remove ${p.email}?`) && act.run(async () => { await rpc("remove_staff", { p_email: p.email }); reload(); })}>Remove</Button>}

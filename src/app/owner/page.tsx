@@ -19,7 +19,7 @@ export default function OwnerPage() {
             <>
               <H2>Run your shop on Pilani Eats</H2>
               <p>See new orders, accept them, update your menu and manage your riders.</p>
-              <p>Use the Google account that the admin added for your shop.</p>
+              <p>Use the email that the admin added for your shop.</p>
               <SignInButton next="/owner" />
             </>
           ) : (

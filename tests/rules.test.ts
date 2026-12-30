@@ -21,6 +21,7 @@ beforeAll(async () => {
   owner2 = await d.signUp("owner2@gmail.com");
   await d.as(owner, "select add_staff('rider@gmail.com', 'RIDER', $1, 'Rider One', '9876500001')", [shop]);
   await d.as(owner2, "select add_staff('rider2@gmail.com', 'RIDER', $1, 'Rider Two', '9876500002')", [shop2]);
+  for (const e of ["rider@gmail.com", "rider2@gmail.com"]) await d.as(admin, "select approve_staff($1)", [e]);
   rider = await d.signUp("rider@gmail.com");
   rider2 = await d.signUp("rider2@gmail.com");
   asha = await d.signUp("f20260001@pilani.bits-pilani.ac.in");
@@ -85,9 +86,46 @@ describe("accounts", () => {
   it("removes a rider's access", async () => {
     const [{ id }] = [{ id: await d.signUp("temp@gmail.com") }];
     await d.as(owner, "select add_staff('temp@gmail.com', 'RIDER', $1, 'Temp', '9876500009')", [shop]);
+    await d.as(admin, "select approve_staff('temp@gmail.com')");
     expect((await d.sql<{ role: string }>("select role from profiles where id=$1", [id]))[0].role).toBe("RIDER");
     await d.as(owner, "select remove_staff('temp@gmail.com')");
     expect((await d.sql<{ role: string }>("select role from profiles where id=$1", [id]))[0].role).toBe("GUEST");
+  });
+});
+
+describe("rider approval", () => {
+  const roleOf = async (id: string) => (await d.sql<{ role: string; vendor_id: string | null }>("select role, vendor_id from profiles where id=$1", [id]))[0];
+  const waits = async (u: string) => (await d.as<{ w: boolean }>(u, "select waiting_for_approval() as w"))[0].w;
+  it("gives a shop's rider nothing until the admin approves", async () => {
+    await d.as(owner, "select add_staff('new@gmail.com', 'RIDER', $1, 'New', '9876500011')", [shop]);
+    const id = await d.signUp("new@gmail.com");
+    expect(await roleOf(id)).toEqual({ role: "GUEST", vendor_id: null });
+    expect(await waits(id)).toBe(true);
+    expect(await waits(guest)).toBe(false);
+    const order = await place(asha);
+    await move(owner, order, "ACCEPTED");
+    await expect(d.as(owner, "select assign_rider($1, $2)", [order, id])).rejects.toThrow(/does not work/);
+    for (const u of [owner, id, asha]) await expect(d.as(u, "select approve_staff('new@gmail.com')")).rejects.toThrow(/Admins/);
+    await expect(d.as(owner, "update staff_invites set approved = true")).rejects.toThrow(/permission denied/);
+    await d.as(admin, "select approve_staff('New@gmail.com')");
+    expect(await roleOf(id)).toEqual({ role: "RIDER", vendor_id: shop });
+    expect(await waits(id)).toBe(false);
+    await d.as(owner, "select assign_rider($1, $2)", [order, id]);
+    await move(owner, order, "CANCELLED", "Test over");
+    // Adding them again needs a new approval.
+    await d.as(owner, "select remove_staff('new@gmail.com')");
+    await d.as(owner, "select add_staff('new@gmail.com', 'RIDER', $1, 'New', '9876500011')", [shop]);
+    expect((await roleOf(id)).role).toBe("GUEST");
+    await d.as(admin, "select remove_staff('new@gmail.com')");
+    expect(await waits(id)).toBe(false);
+  });
+  it("lets a student keep ordering while they wait, and needs no approval for the admin's own riders", async () => {
+    await d.as(owner, "select add_staff('f20260002@pilani.bits-pilani.ac.in', 'RIDER', $1, 'Ravi', '9876500012')", [shop]);
+    expect((await roleOf(ravi)).role).toBe("USER");
+    await d.as(admin, "select remove_staff('f20260002@pilani.bits-pilani.ac.in')");
+    await d.as(admin, "select add_staff('mine@gmail.com', 'RIDER', $1, 'Mine', '9876500013')", [shop]);
+    expect((await roleOf(await d.signUp("mine@gmail.com"))).role).toBe("RIDER");
+    await d.as(admin, "select remove_staff('mine@gmail.com')");
   });
 });
 
@@ -96,6 +134,7 @@ describe("misuse", () => {
     const row = async () => (await d.sql("select full_name, phone from profiles where id=$1", [ravi]))[0];
     const before = await row();
     await d.as(owner, "select add_staff('f20260002@pilani.bits-pilani.ac.in', 'RIDER', $1, 'Hacked', '9999999999')", [shop]);
+    await d.as(admin, "select approve_staff('f20260002@pilani.bits-pilani.ac.in')");
     expect(await row()).toEqual(before);
     expect(await d.as(owner, "select phone from profiles where id=$1", [ravi])).toHaveLength(0);
     const id = await place(asha);

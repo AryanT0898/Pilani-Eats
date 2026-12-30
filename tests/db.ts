@@ -46,6 +46,7 @@ export async function makeDb() {
   await db.exec(read("migrations/0003_admin_rider.sql"));
   await db.exec(read("migrations/0004_razorpay.sql").replace("create extension if not exists http with schema extensions;", ""));
   await db.exec(read("migrations/0005_audit_fixes.sql"));
+  await db.exec(read("migrations/0006_rider_approval.sql"));
   await db.exec(read("seed.sql"));
 
   const sql = async <T = Record<string, unknown>>(q: string, p: unknown[] = []) => (await db.query<T>(q, p)).rows;

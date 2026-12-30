@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useId } from "react";
-import { homeFor, signIn, useSession } from "@/lib/session";
+import { openLogin } from "@/lib/login";
+import { homeFor, useSession } from "@/lib/session";
 import { isConfigured, supabase } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
 import { cartCount, useCart } from "@/lib/cart";
-import { useAction } from "@/lib/hooks";
 import { DishArt, type Dish } from "./DishArt";
 
 const looks = {
@@ -127,7 +127,9 @@ export function TopBar() {
           {work && <Link href={homeFor(profile!.role)} className={link}>{work}</Link>}
           {showCart && <CartButton count={count} />}
           {profile && <Link href="/orders" className={link}>Orders</Link>}
-          {ready && <Link href={profile ? "/account" : "/"} className={link}>{profile ? "Profile" : "Sign in"}</Link>}
+          {ready && (profile
+            ? <Link href="/account" className={link}>Profile</Link>
+            : <button type="button" onClick={() => openLogin()} className={link}>Log in</button>)}
         </nav>
       </div>
     </header>
@@ -151,13 +153,7 @@ export function Page({ title, children, narrow = false }: { title: string; child
 }
 
 export function SignInButton({ next }: { next?: string }) {
-  const { busy, error, run } = useAction();
-  return (
-    <div className="grid justify-items-start gap-3">
-      <Button disabled={busy || !isConfigured} onClick={() => run(() => signIn(next))}>Sign in with Google</Button>
-      <Problem>{error}</Problem>
-    </div>
-  );
+  return <Button className="justify-self-start" disabled={!isConfigured} onClick={() => openLogin(next)}>Log in</Button>;
 }
 
 /** Shows the page only to people with one of these roles. The database checks again on every request. */
@@ -168,7 +164,7 @@ export function Only({ roles, children }: { roles?: Role[]; children: React.Reac
   if (!userId || !profile)
     return (
       <Card className="grid gap-3">
-        <p>Please sign in to see this page.</p>
+        <p>Please log in to see this page.</p>
         <SignInButton next={typeof location === "undefined" ? undefined : location.pathname} />
       </Card>
     );

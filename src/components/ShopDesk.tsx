@@ -282,7 +282,7 @@ function RidersTab({ vendorId, riders, reload }: { vendorId: string; riders?: Pe
       <ul className="divide-y divide-lilac">
         {riders?.map((r) => (
           <li key={r.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0"><p className="font-semibold">{r.full_name} · {r.phone}</p><p className="break-all text-sm">{r.email} · {r.id ? "Ready" : "Hasn't signed in yet"}</p></div>
+            <div className="min-w-0"><p className="font-semibold">{r.full_name} · {r.phone}</p><p className="break-all text-sm">{r.email} · {r.approved === false ? "Waiting for the admin to approve" : r.id ? "Ready" : "Hasn't signed in yet"}</p></div>
             <Button look="plain" disabled={remove.busy} onClick={() => confirm(`Remove ${r.full_name}?`) && remove.run(async () => { await rpc("remove_staff", { p_email: r.email }); reload(); })}>Remove</Button>
           </li>
         ))}
@@ -298,7 +298,7 @@ function RidersTab({ vendorId, riders, reload }: { vendorId: string; riders?: Pe
       }}>
         <p className="font-semibold">Add a rider</p>
         <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} minLength={2} maxLength={60} required />
-        <Field label="Google email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required hint="They sign in with this account." />
+        <Field label="Google email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required hint="They log in with this account, after the admin approves it." />
         <Field label="Mobile number" type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit mobile number" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required />
         <Problem>{add.error}</Problem>
         <Button type="submit" className="justify-self-start" disabled={add.busy}>Add rider</Button>

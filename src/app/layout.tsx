@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2, Hind } from "next/font/google";
 import "leaflet/dist/leaflet.css";
+import { LoginPopup } from "@/components/LoginPopup";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${baloo.variable} ${hind.variable} antialiased`}>
       <body className="font-sans text-base">
         <SessionProvider>{children}</SessionProvider>
+        <LoginPopup />
         <footer className="px-5 pb-28 pt-6 text-center text-sm"><a href="/owner" className="mr-6 inline-block py-2 underline">Restaurant sign in</a><a href="/privacy" className="inline-block py-2 underline">Privacy</a></footer>
       </body>
     </html>
